@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { locales } from "../src/i18n/config";
+import { privacyRevisionMessages } from "../src/i18n/privacyRevisionMessages";
+import { searchTagNoticeMessages } from "../src/i18n/searchTagNoticeMessages";
+
 
 for (const locale of ["ko", "en"] as const) {
   test(`privacy page in ${locale} lets visitors exclude future analytics without consent for search`, async ({ page, context }) => {
@@ -34,5 +38,22 @@ for (const locale of ["ko", "en"] as const) {
     await page.goto(homePath);
     // A previously saved language preference can redirect '/' to '/en'.
     await expect(page.getByRole("textbox", { name: /^(플레이어 태그|Player tag)$/ })).toBeVisible();
+  });
+}
+
+for (const locale of locales) {
+  test("revised privacy disclosures fit mobile in " + locale, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const path = locale === "ko" ? "/privacy" : "/" + locale + "/privacy";
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(200);
+    const revision = privacyRevisionMessages[locale];
+    for (const value of [revision.date, revision.cookie, revision.infra, revision.usage, revision.security, searchTagNoticeMessages[locale].notice]) {
+      await expect(page.getByText(value, { exact: true })).toBeVisible();
+    }
+    await expect(page.getByRole("heading", { name: revision.securityTitle })).toBeVisible();
+    await expect(page.getByRole("checkbox")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(361);
   });
 }

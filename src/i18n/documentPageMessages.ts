@@ -2,6 +2,7 @@ import { locales, type Locale } from "./config";
 import { searchTagNoticeMessages } from "./searchTagNoticeMessages";
 import { engagementPrivacyMessages, engagementPrivacyTitles } from "./engagementPrivacyMessages";
 import { productPrivacyMessages } from "./productPrivacyMessages";
+import { privacyRevisionMessages } from "./privacyRevisionMessages";
 import { getCompetitiveMessages } from "./minigames/competitiveMessages";
 import launchPolicy from "../../docs/ACCOUNT_LAUNCH_POLICY.json";
 
@@ -160,7 +161,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
       },
       back: "전적 검색으로 돌아가기",
       title: "개인정보처리방침",
-      effectiveDate: "시행일: 2026년 9월 22일",
+      effectiveDate: privacyRevisionMessages["ko"].date,
       intro:
         "Brawloop은 이용자의 개인정보를 불필요하게 수집하지 않으며, 서비스 제공과 품질 개선에 필요한 최소한의 정보만 처리합니다.",
       sections: [
@@ -197,7 +198,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
           blocks: [
             {
               type: "paragraph",
-              text: "계정 기능이 활성화되면 Google 로그인을 완료한 경우 인증에 필요한 세션 쿠키를 사용할 수 있습니다. 광고 서비스가 제공될 경우 광고 제공자는 별도의 쿠키 또는 유사 기술을 사용할 수 있으며, 이용자는 브라우저 설정에서 선택적 쿠키를 제한하거나 삭제할 수 있습니다.",
+              text: privacyRevisionMessages["ko"].cookie,
             },
           ],
         },
@@ -206,7 +207,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
           blocks: [
             {
               type: "paragraph",
-              text: "플레이어 정보와 전투 기록 조회를 위해 Brawl Stars API 또는 API 프록시를 사용할 수 있습니다. 사이트 운영과 배포에는 Vercel, GitHub 등 외부 인프라가 사용될 수 있습니다.",
+              text: privacyRevisionMessages["ko"].infra,
             },
             {
               type: "paragraph",
@@ -452,7 +453,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
       },
       back: "Back to player search",
       title: "Privacy Policy",
-      effectiveDate: "Effective date: September 22, 2026",
+      effectiveDate: privacyRevisionMessages["en"].date,
       intro:
         "Brawloop does not collect personal information unnecessarily and processes only the minimum information needed to provide and improve the service.",
       sections: [
@@ -489,7 +490,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
           blocks: [
             {
               type: "paragraph",
-              text: "If account features are enabled, a session cookie required for authentication may be used after Google sign-in. If advertising services are provided, ad providers may use separate cookies or similar technologies; users can restrict or delete optional cookies in browser settings.",
+              text: privacyRevisionMessages["en"].cookie,
             },
           ],
         },
@@ -498,7 +499,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
           blocks: [
             {
               type: "paragraph",
-              text: "Brawl Stars API or an API proxy may be used to retrieve player information and battle history. External infrastructure such as Vercel and GitHub may be used to operate and deploy the site.",
+              text: privacyRevisionMessages["en"].infra,
             },
             {
               type: "paragraph",
@@ -744,7 +745,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
       },
       back: "戦績検索に戻る",
       title: "プライバシーポリシー",
-      effectiveDate: "施行日: 2026年9月22日",
+      effectiveDate: privacyRevisionMessages["ja"].date,
       intro:
         "Brawloopは利用者の個人情報を不必要に収集せず、サービス提供と品質改善に必要な最小限の情報のみを処理します。",
       sections: [
@@ -781,7 +782,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
           blocks: [
             {
               type: "paragraph",
-              text: "アカウント機能が有効な場合、Googleログイン後の認証に必要なセッションCookieを使用することがあります。広告サービスを提供する場合、広告提供者が別のCookieや類似技術を使用することがあります。利用者はブラウザ設定で任意のCookieを制限または削除できます。",
+              text: privacyRevisionMessages["ja"].cookie,
             },
           ],
         },
@@ -790,7 +791,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
           blocks: [
             {
               type: "paragraph",
-              text: "プレイヤー情報とバトル履歴の取得にBrawl Stars APIまたはAPIプロキシを使用する場合があります。サイトの運用とデプロイにはVercel、GitHubなどの外部インフラを使用する場合があります。",
+              text: privacyRevisionMessages["ja"].infra,
             },
             {
               type: "paragraph",
@@ -1036,7 +1037,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
       },
       back: "Voltar à busca de jogador",
       title: "Política de Privacidade",
-      effectiveDate: "Data de vigência: 22 de setembro de 2026",
+      effectiveDate: privacyRevisionMessages["pt-br"].date,
       intro:
         "O Brawloop não coleta informações pessoais desnecessariamente e processa apenas o mínimo necessário para prestar e melhorar o serviço.",
       sections: [
@@ -1073,7 +1074,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
           blocks: [
             {
               type: "paragraph",
-              text: "Se os recursos de conta forem ativados, um cookie de sessão necessário para autenticação poderá ser usado após o login com Google. Se houver publicidade, os provedores de anúncios poderão usar cookies separados ou tecnologias semelhantes; o usuário pode limitar ou excluir cookies opcionais nas configurações do navegador.",
+              text: privacyRevisionMessages["pt-br"].cookie,
             },
           ],
         },
@@ -1082,7 +1083,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
           blocks: [
             {
               type: "paragraph",
-              text: "A Brawl Stars API ou um proxy de API pode ser usado para consultar informações do jogador e histórico de batalhas. Infraestrutura externa como Vercel e GitHub pode ser usada para operar e publicar o site.",
+              text: privacyRevisionMessages["pt-br"].infra,
             },
             {
               type: "paragraph",
@@ -1328,7 +1329,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
       },
       back: "Volver a la búsqueda de jugador",
       title: "Política de Privacidad",
-      effectiveDate: "Fecha de entrada en vigor: 22 de septiembre de 2026",
+      effectiveDate: privacyRevisionMessages["es"].date,
       intro:
         "Brawloop no recopila información personal de forma innecesaria y solo procesa la información mínima necesaria para prestar y mejorar el servicio.",
       sections: [
@@ -1365,7 +1366,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
           blocks: [
             {
               type: "paragraph",
-              text: "Si se activan las funciones de cuenta, se podrá usar una cookie de sesión necesaria para la autenticación después de iniciar sesión con Google. Si se ofrecen anuncios, sus proveedores podrán usar cookies independientes o tecnologías similares; el usuario puede limitar o eliminar las cookies opcionales desde el navegador.",
+              text: privacyRevisionMessages["es"].cookie,
             },
           ],
         },
@@ -1374,7 +1375,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
           blocks: [
             {
               type: "paragraph",
-              text: "Se puede utilizar Brawl Stars API o un proxy de API para consultar información del jugador y el historial de batallas. Para operar y desplegar el sitio se puede usar infraestructura externa como Vercel y GitHub.",
+              text: privacyRevisionMessages["es"].infra,
             },
             {
               type: "paragraph",
@@ -1620,7 +1621,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
       },
       back: "Oyuncu aramasına dön",
       title: "Gizlilik Politikası",
-      effectiveDate: "Yürürlük tarihi: 22 Eylül 2026",
+      effectiveDate: privacyRevisionMessages["tr"].date,
       intro:
         "Brawloop gereksiz kişisel bilgi toplamaz ve yalnızca hizmeti sunmak ve iyileştirmek için gereken asgari bilgileri işler.",
       sections: [
@@ -1657,7 +1658,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
           blocks: [
             {
               type: "paragraph",
-              text: "Hesap özellikleri etkinleştirilirse Google ile giriş sonrasında kimlik doğrulama için gerekli bir oturum çerezi kullanılabilir. Reklam sunulursa reklam sağlayıcıları ayrı çerezler veya benzer teknolojiler kullanabilir; kullanıcılar isteğe bağlı çerezleri tarayıcı ayarlarından kısıtlayabilir ya da silebilir.",
+              text: privacyRevisionMessages["tr"].cookie,
             },
           ],
         },
@@ -1666,7 +1667,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
           blocks: [
             {
               type: "paragraph",
-              text: "Oyuncu bilgilerini ve savaş geçmişini almak için Brawl Stars API veya bir API proxy'si kullanılabilir. Sitenin işletilmesi ve dağıtımı için Vercel ve GitHub gibi harici altyapılar kullanılabilir.",
+              text: privacyRevisionMessages["tr"].infra,
             },
             {
               type: "paragraph",
@@ -1912,7 +1913,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
       },
       back: "Zurück zur Spielersuche",
       title: "Datenschutzerklärung",
-      effectiveDate: "Gültig ab: 22. September 2026",
+      effectiveDate: privacyRevisionMessages["de"].date,
       intro:
         "Brawloop erhebt personenbezogene Daten nicht unnötig und verarbeitet nur die Mindestinformationen, die für die Bereitstellung und Verbesserung des Dienstes erforderlich sind.",
       sections: [
@@ -1949,7 +1950,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
           blocks: [
             {
               type: "paragraph",
-              text: "Wenn Kontofunktionen aktiviert sind, kann nach der Google-Anmeldung ein für die Authentifizierung erforderliches Sitzungscookie verwendet werden. Bei Werbung können Anbieter separate Cookies oder ähnliche Technologien einsetzen; optionale Cookies lassen sich in den Browsereinstellungen einschränken oder löschen.",
+              text: privacyRevisionMessages["de"].cookie,
             },
           ],
         },
@@ -1958,7 +1959,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
           blocks: [
             {
               type: "paragraph",
-              text: "Zum Abrufen von Spielerinformationen und Kampfverläufen können die Brawl Stars API oder ein API-Proxy verwendet werden. Für Betrieb und Bereitstellung der Website kann externe Infrastruktur wie Vercel und GitHub eingesetzt werden.",
+              text: privacyRevisionMessages["de"].infra,
             },
             {
               type: "paragraph",
@@ -2204,7 +2205,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
       },
       back: "Retour à la recherche de joueur",
       title: "Politique de confidentialité",
-      effectiveDate: "Date d'entrée en vigueur : 22 septembre 2026",
+      effectiveDate: privacyRevisionMessages["fr"].date,
       intro:
         "Brawloop ne collecte pas inutilement de données personnelles et ne traite que les informations minimales nécessaires au fonctionnement et à l'amélioration du service.",
       sections: [
@@ -2241,7 +2242,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
           blocks: [
             {
               type: "paragraph",
-              text: "Si les fonctions de compte sont activées, un cookie de session nécessaire à l’authentification peut être utilisé après la connexion Google. En cas de publicité, les fournisseurs peuvent utiliser des cookies distincts ou des technologies similaires ; les cookies facultatifs peuvent être limités ou supprimés dans le navigateur.",
+              text: privacyRevisionMessages["fr"].cookie,
             },
           ],
         },
@@ -2250,7 +2251,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
           blocks: [
             {
               type: "paragraph",
-              text: "L'API Brawl Stars ou un proxy d'API peut être utilisé pour récupérer les informations du joueur et l'historique des combats. Des infrastructures externes telles que Vercel et GitHub peuvent être utilisées pour exploiter et déployer le site.",
+              text: privacyRevisionMessages["fr"].infra,
             },
             {
               type: "paragraph",
@@ -2496,7 +2497,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
       },
       back: "Torna alla ricerca giocatore",
       title: "Informativa sulla privacy",
-      effectiveDate: "Data di entrata in vigore: 22 settembre 2026",
+      effectiveDate: privacyRevisionMessages["it"].date,
       intro:
         "Brawloop non raccoglie dati personali inutilmente e tratta solo le informazioni minime necessarie per fornire e migliorare il servizio.",
       sections: [
@@ -2533,7 +2534,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
           blocks: [
             {
               type: "paragraph",
-              text: "Se le funzioni account vengono attivate, dopo l’accesso Google può essere usato un cookie di sessione necessario per l’autenticazione. Se sono presenti annunci, i fornitori possono usare cookie separati o tecnologie simili; i cookie facoltativi possono essere limitati o eliminati dalle impostazioni del browser.",
+              text: privacyRevisionMessages["it"].cookie,
             },
           ],
         },
@@ -2542,7 +2543,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
           blocks: [
             {
               type: "paragraph",
-              text: "Per recuperare informazioni sul giocatore e cronologia delle battaglie possono essere usati Brawl Stars API o un proxy API. Per il funzionamento e la distribuzione del sito possono essere usate infrastrutture esterne come Vercel e GitHub.",
+              text: privacyRevisionMessages["it"].infra,
             },
             {
               type: "paragraph",
@@ -2788,7 +2789,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
       },
       back: "Вернуться к поиску игрока",
       title: "Политика конфиденциальности",
-      effectiveDate: "Дата вступления в силу: 22 сентября 2026 г.",
+      effectiveDate: privacyRevisionMessages["ru"].date,
       intro:
         "Brawloop не собирает лишние персональные данные и обрабатывает только минимальный объём информации, необходимый для работы и улучшения сервиса.",
       sections: [
@@ -2825,7 +2826,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
           blocks: [
             {
               type: "paragraph",
-              text: "Если функции аккаунта будут включены, после входа через Google может использоваться cookie сеанса, необходимый для аутентификации. При показе рекламы ее провайдеры могут использовать отдельные cookie или аналогичные технологии; необязательные cookie можно ограничить или удалить в настройках браузера.",
+              text: privacyRevisionMessages["ru"].cookie,
             },
           ],
         },
@@ -2834,7 +2835,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
           blocks: [
             {
               type: "paragraph",
-              text: "Для получения информации об игроке и истории боёв могут использоваться Brawl Stars API или API-прокси. Для работы и развёртывания сайта может использоваться внешняя инфраструктура, например Vercel и GitHub.",
+              text: privacyRevisionMessages["ru"].infra,
             },
             {
               type: "paragraph",
@@ -3156,16 +3157,16 @@ export const accountPolicyMessages = Object.fromEntries(locales.map((locale) => 
 })) as Record<Locale, AccountPolicyCopy>;
 
 const usagePrivacyNotice: Record<Locale, DocumentSection> = {
-  "ko": { title: "익명 사이트 이용 통계", blocks: [{ type: "paragraph", text: "서비스 이용 현황을 확인하기 위해 브라우저 탭 방문 세션 수, 플레이어 검색 성공·실패 횟수, 미니게임 종료 횟수를 한국 시간 기준 시간대별 합계로 저장합니다. 이 통계에는 플레이어 태그, IP, 계정 ID, 기기 식별자나 검색어를 저장하지 않습니다. 방문 세션은 고유 사용자 수가 아닙니다. 집계는 최대 90일 보관하며 새 활동이 기록될 때 지난 집계를 정리합니다. 브라우저는 같은 탭에서 중복 방문 수를 줄이기 위해 sessionStorage를 사용하며, 운영자 화면에서는 이 브라우저의 분석 제외 쿠키를 설정할 수 있습니다." }] },
-  "en": { title: "Anonymous usage statistics", blocks: [{ type: "paragraph", text: "We store hourly aggregate counts of browser-tab visits, successful and failed player searches, and Mini Game endings, using Korea time for display. Analytics does not store player tags, IP addresses, account IDs, device identifiers or search terms. Visits are not unique people. Aggregates are kept for up to 90 days and older entries are pruned when new events arrive. Session storage prevents repeated visits per browser tab; an opt-out cookie can be set on the admin page." }] },
-  "ja": { title: "匿名利用統計", blocks: [{ type: "paragraph", text: "ブラウザータブの訪問、プレイヤー検索の成功・失敗、ミニゲーム終了の回数を時間帯ごとの集計値として保存します。プレイヤータグ、IP、アカウントID、端末識別子や検索語は保存しません。訪問回数は固有利用者数ではありません。集計は最大90日保存し、新しい活動の記録時に古いデータを整理します。同じタブの重複集計を減らすためsessionStorageを使い、管理画面で除外Cookieを設定できます。" }] },
-  "pt-br": { title: "Estatísticas anônimas de uso", blocks: [{ type: "paragraph", text: "Registramos apenas totais por hora de visitas por aba, buscas bem-sucedidas e malsucedidas e partidas encerradas. Não armazenamos tags de jogadores, IPs, IDs de conta, identificadores de dispositivo ou termos de busca nesses totais. Visitas não significam pessoas únicas. Retemos os totais por até 90 dias, excluindo dados antigos quando novos eventos chegam. Usamos sessionStorage por aba e um cookie opcional de exclusão." }] },
-  "es": { title: "Estadísticas de uso anónimas", blocks: [{ type: "paragraph", text: "Solo guardamos recuentos horarios de visitas por pestaña, búsquedas exitosas o fallidas y partidas finalizadas. No guardamos etiquetas de jugador, IP, identificadores de cuenta o dispositivo ni búsquedas en estas métricas. Las visitas no equivalen a personas únicas. Conservamos los agregados hasta 90 días y limpiamos los antiguos cuando llegan nuevos eventos. Usamos sessionStorage por pestaña y una cookie opcional de exclusión." }] },
-  "tr": { title: "Anonim kullanım istatistikleri", blocks: [{ type: "paragraph", text: "Sekme ziyaretleri, başarılı ve başarısız oyuncu aramaları ve biten mini oyunlar için yalnızca saatlik toplamlar tutulur. Bu sayımlarda oyuncu etiketleri, IP, hesap veya cihaz kimlikleri ve arama terimleri saklanmaz. Ziyaret sayısı benzersiz kişi sayısı değildir. Toplamlar en fazla 90 gün saklanır ve yeni olaylarla eski veriler temizlenir. Sekme için sessionStorage ve isteğe bağlı hariç tutma çerezi kullanılır." }] },
-  "de": { title: "Anonyme Nutzungsstatistik", blocks: [{ type: "paragraph", text: "Wir speichern nur stündlich aggregierte Zahlen für Tab-Besuche, erfolgreiche und fehlgeschlagene Spielersuchen sowie beendete Minispiele. Spieler-Tags, IPs, Konto- und Gerätekennungen sowie Suchbegriffe werden dabei nicht gespeichert. Besuche sind keine eindeutigen Personen. Aggregierte Daten bleiben bis zu 90 Tage erhalten; alte Einträge werden bei neuen Ereignissen entfernt. Wir nutzen sessionStorage pro Tab und ein optionales Ausschluss-Cookie." }] },
-  "fr": { title: "Statistiques d'utilisation anonymes", blocks: [{ type: "paragraph", text: "Nous conservons uniquement des totaux horaires des visites par onglet, des recherches de joueurs réussies ou échouées et des mini-jeux terminés. Aucun tag de joueur, IP, identifiant de compte ou d'appareil ni terme de recherche n'est enregistré dans ces statistiques. Les visites ne représentent pas des personnes uniques. Les totaux sont conservés jusqu'à 90 jours et les anciens sont supprimés lors de nouvelles activités. sessionStorage est utilisé par onglet et un cookie d'exclusion est facultatif." }] },
-  "it": { title: "Statistiche di utilizzo anonime", blocks: [{ type: "paragraph", text: "Conserviamo solo conteggi aggregati per ora di visite per scheda, ricerche riuscite o fallite e minigiochi terminati. Non salviamo tag dei giocatori, IP, ID di account o dispositivi né termini di ricerca in queste statistiche. Le visite non rappresentano persone uniche. I totali sono conservati fino a 90 giorni e ripuliti con i nuovi eventi. Usiamo sessionStorage per scheda e un cookie facoltativo di esclusione." }] },
-  "ru": { title: "Анонимная статистика использования", blocks: [{ type: "paragraph", text: "Мы сохраняем только почасовые суммарные счетчики посещений вкладок, успешных и неудачных поисков игроков и завершенных мини-игр. В статистике не хранятся теги игроков, IP, идентификаторы аккаунтов и устройств или поисковые запросы. Посещения не равны числу уникальных пользователей. Сводки хранятся до 90 дней, старые записи удаляются при новых событиях. Используется sessionStorage для вкладки и необязательный cookie для исключения." }] },
+  "ko": { title: "익명 사이트 이용 통계", blocks: [{ type: "paragraph", text: privacyRevisionMessages["ko"].usage }] },
+  "en": { title: "Anonymous usage statistics", blocks: [{ type: "paragraph", text: privacyRevisionMessages["en"].usage }] },
+  "ja": { title: "匿名利用統計", blocks: [{ type: "paragraph", text: privacyRevisionMessages["ja"].usage }] },
+  "pt-br": { title: "Estatísticas anônimas de uso", blocks: [{ type: "paragraph", text: privacyRevisionMessages["pt-br"].usage }] },
+  "es": { title: "Estadísticas de uso anónimas", blocks: [{ type: "paragraph", text: privacyRevisionMessages["es"].usage }] },
+  "tr": { title: "Anonim kullanım istatistikleri", blocks: [{ type: "paragraph", text: privacyRevisionMessages["tr"].usage }] },
+  "de": { title: "Anonyme Nutzungsstatistik", blocks: [{ type: "paragraph", text: privacyRevisionMessages["de"].usage }] },
+  "fr": { title: "Statistiques d'utilisation anonymes", blocks: [{ type: "paragraph", text: privacyRevisionMessages["fr"].usage }] },
+  "it": { title: "Statistiche di utilizzo anonime", blocks: [{ type: "paragraph", text: privacyRevisionMessages["it"].usage }] },
+  "ru": { title: "Анонимная статистика использования", blocks: [{ type: "paragraph", text: privacyRevisionMessages["ru"].usage }] },
 };
 
 const searchTagPrivacyNotice = {} as Record<Locale, DocumentSection>;
@@ -3196,18 +3197,22 @@ for (const locale of locales) {
 
 export function getDocumentPageMessages(locale: Locale) {
   const content = documentPageMessages[locale];
+  const revision = privacyRevisionMessages[locale];
+  const securityNotice: DocumentSection = {
+    title: revision.securityTitle,
+    blocks: [{ type: "paragraph", text: revision.security }],
+  };
   return {
     ...content,
     privacy: {
       ...content.privacy,
-      sections: [...content.privacy.sections, usagePrivacyNotice[locale], searchTagPrivacyNotice[locale], competitivePrivacyNotice[locale], {
+      sections: [...content.privacy.sections, securityNotice, usagePrivacyNotice[locale], searchTagPrivacyNotice[locale], competitivePrivacyNotice[locale], {
         title: engagementPrivacyTitles[locale],
         blocks: [
           { type: "paragraph" as const, text: engagementPrivacyMessages[locale] },
           { type: "paragraph" as const, text: productPrivacyMessages[locale] },
         ],
       }],
-      effectiveDate: locale === "ko" ? "업데이트: 2026년 10월 18일" : "Updated: 2026-10-18",
     },
   };
 }

@@ -12,6 +12,8 @@ import {
   parseBattleTime,
 } from "../utils/brawlHelpers";
 import { normalizePlayerTag } from "../utils/playerTag";
+import { getBattleStorageLayout } from "./battleStorageLayout";
+import { saveCompactBattleBatch } from "./compactBattleStorage";
 
 export async function saveBattleLogs(playerTag: string, items: BattleLogItem[]) {
   // Friendly matches can use ordinary maps/modes; exclude by battle type before
@@ -35,16 +37,20 @@ export async function saveBattleLogs(playerTag: string, items: BattleLogItem[]) 
       result: getNormalizedBattleResult(match),
       rank: match.battle.rank,
       trophyChange: match.battle.trophyChange,
-      battleDetail: JSON.stringify(match),
       battleDetailJson: match,
     };
   });
 
-  await db.insert(battleLogs).values(values).onConflictDoNothing();
-
   const participantValues = validItems.flatMap((match) =>
     buildTeamParticipantValues(playerTag, match),
   );
+  if (getBattleStorageLayout() === "compact-v1") {
+    await saveCompactBattleBatch(values, participantValues);
+    return;
+  }
+  await db.insert(battleLogs).values(values.map(row => ({
+    ...row, battleDetail: JSON.stringify(row.battleDetailJson),
+  }))).onConflictDoNothing();
   if (participantValues.length > 0) {
     await db.insert(battleTeamParticipants).values(participantValues).onConflictDoNothing();
   }

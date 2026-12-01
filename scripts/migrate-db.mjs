@@ -80,6 +80,8 @@ async function migrate() {
 
   try {
     await client.query("BEGIN");
+    const layout = await client.query("SELECT to_regclass('public.battle_identities') IS NOT NULL AS compact");
+    if (layout.rows[0]?.compact) throw new Error("Legacy migration is incompatible with compact battle storage.");
     for (const migration of migrations) {
       await client.query(migration);
     }

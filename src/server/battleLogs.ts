@@ -13,7 +13,7 @@ import {
 } from "../utils/brawlHelpers";
 import { normalizePlayerTag } from "../utils/playerTag";
 import { getBattleStorageLayout, withDetectedBattleStorage } from "./battleStorageLayout";
-import { insertCompactBattleBatch, saveCompactBattleBatch } from "./compactBattleStorage";
+import { buildCompactLogInsert, insertCompactBattleBatch, saveCompactBattleBatch } from "./compactBattleStorage";
 
 export async function saveBattleLogs(playerTag: string, items: BattleLogItem[]) {
   // Friendly matches can use ordinary maps/modes; exclude by battle type before
@@ -49,15 +49,26 @@ export async function saveBattleLogs(playerTag: string, items: BattleLogItem[]) 
     await withDetectedBattleStorage(true, async (tx, detected) => {
       if (detected === "compact-v1") {
         await insertCompactBattleBatch(tx, values, participantValues);
+        return;
+      }
+      if (detected === "legacy-jsonb") {
+        await tx.execute(buildCompactLogInsert(values, "fingerprint"));
       } else {
         await tx.insert(battleLogs).values(values.map(row => ({ ...row, battleDetail: JSON.stringify(row.battleDetailJson) }))).onConflictDoNothing();
-        if (participantValues.length) await tx.insert(battleTeamParticipants).values(participantValues).onConflictDoNothing();
       }
+      if (participantValues.length) await tx.insert(battleTeamParticipants).values(participantValues).onConflictDoNothing();
     });
     return;
   }
   if (layout === "compact-v1") {
     await saveCompactBattleBatch(values, participantValues);
+    return;
+  }
+  if (layout === "legacy-jsonb") {
+    await db.transaction(async tx => {
+      await tx.execute(buildCompactLogInsert(values, "fingerprint"));
+      if (participantValues.length) await tx.insert(battleTeamParticipants).values(participantValues).onConflictDoNothing();
+    });
     return;
   }
   await db.insert(battleLogs).values(values.map(row => ({

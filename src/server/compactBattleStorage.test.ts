@@ -42,4 +42,12 @@ describe("compact battle storage contracts", () => {
     expect(team.sql).toContain("GROUP BY battle_id, map, team_index, result");
     for (const q of [counter, team]) expect(q.sql).not.toContain("battle_fingerprint");
   });
+
+  it("writes the original fingerprint and only JSONB in the intermediate layout", () => {
+    const logs = dialect.sqlToQuery(buildCompactLogInsert([], "fingerprint"));
+    expect(logs.sql).toContain("battle_fingerprint");
+    expect(logs.sql).toContain("battle_detail_json");
+    expect(logs.sql).not.toMatch(/\bbattle_detail\b|\bbattle_identities\b/);
+    expect(logs.params).toEqual(["[]"]);
+  });
 });

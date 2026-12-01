@@ -8,6 +8,7 @@ import type { BattleLogItem } from "../types/brawl";
 vi.mock("server-only", () => ({}));
 const testUrl = process.env.COMPACTION_TEST_DATABASE_URL;
 const container = process.env.COMPACTION_TEST_CONTAINER;
+const staged = process.env.COMPACTION_TEST_STAGED === "1";
 if (testUrl || container) {
   const u = new URL(testUrl ?? "");
   if (u.hostname !== "127.0.0.1" || u.pathname !== "/brawl_compaction_test" ||
@@ -33,9 +34,9 @@ describe.skipIf(!testUrl || !container)("compaction rehearsal on restored Postgr
   async function query(q: string, params?: unknown[]) {
     return (await admin.query(q, params)).rows;
   }
-  async function apply(file: string) {
+  async function apply(file: string, transaction = false) {
     const result = spawnSync("docker", ["exec","-i",container!,"psql","-X","-U","postgres",
-      "-d","brawl_compaction_test","-v","ON_ERROR_STOP=1","-q"],
+      "-d","brawl_compaction_test","-v","ON_ERROR_STOP=1","-q", ...(transaction ? ["-1", "-f", "-"] : [])],
       { input: readFileSync(file), encoding: "utf8", timeout: 180_000, maxBuffer: 1_000_000 });
     if (result.status !== 0) throw new Error("Isolated SQL failed: " + result.stderr.slice(0, 1600));
   }
@@ -77,8 +78,28 @@ describe.skipIf(!testUrl || !container)("compaction rehearsal on restored Postgr
     expect(await detect(false, async (_tx, layout) => layout)).toBe("legacy");
     before = await logicalHashes("legacy");
     beforeStats = await stats("legacy");
-    const baseline = (await query("SELECT to_jsonb(s)-'refreshed_at' AS value FROM analytics_private.collection_status_snapshot s"))[0].value;
-    await apply("scripts/db-compaction/compact-rehearsal.sql");
+    let baseline = (await query("SELECT to_jsonb(s)-'refreshed_at' AS value FROM analytics_private.collection_status_snapshot s"))[0].value;
+    if (staged) {
+      await apply("scripts/db-compaction/drop-duplicate-battle-json.sql", true);
+      await query("VACUUM (FULL, ANALYZE) public.battle_logs");
+      expect(await detect(false, async (_tx, layout) => layout)).toBe("legacy-jsonb");
+      expect(await logicalHashes("legacy")).toEqual(before);
+      expect(await stats("legacy")).toEqual(beforeStats);
+      const tag = "INTERMEDIATEFIXTURE";
+      const item = {battleTime:"20261201T050000.123Z",event:{mode:"brawlBall",map:"JSONB fixture"},
+        battle:{type:"ranked",result:"victory",teams:[
+          [{tag:"#"+tag,brawler:{id:1,name:"SHELLY",power:11,trophies:500}}],
+          [{tag:"#INTERMEDIATEOTHER",brawler:{id:2,name:"COLT",power:11,trophies:500}}]]}} as BattleLogItem;
+      await Promise.all([save(tag,[item]), save(tag,[item])]);
+      expect((await query("SELECT (SELECT count(*) FROM public.battle_logs WHERE map='JSONB fixture' AND battle_detail_json IS NOT NULL) AS logs,(SELECT count(*) FROM public.battle_team_participants WHERE map='JSONB fixture') AS participants"))[0]).toEqual({logs:"1",participants:"2"});
+      await query("REFRESH MATERIALIZED VIEW analytics_private.collection_status_snapshot");
+      baseline = (await query("SELECT to_jsonb(s)-'refreshed_at' AS value FROM analytics_private.collection_status_snapshot s"))[0].value;
+      before = await logicalHashes("legacy");
+      beforeStats = await stats("legacy");
+      await apply("scripts/db-compaction/normalize-battle-identities.sql", true);
+    } else {
+      await apply("scripts/db-compaction/compact-rehearsal.sql");
+    }
     expect(await detect(false, async (_tx, layout) => layout)).toBe("compact-v1");
     expect(await logicalHashes("compact-v1")).toEqual(before);
     expect(await stats("compact-v1")).toEqual(beforeStats);
@@ -87,7 +108,7 @@ describe.skipIf(!testUrl || !container)("compaction rehearsal on restored Postgr
     await query("REFRESH MATERIALIZED VIEW CONCURRENTLY analytics_private.meta_brawler_quality_snapshot");
     const size = (await query("SELECT pg_total_relation_size('public.battle_logs')+pg_total_relation_size('public.battle_team_participants')+pg_total_relation_size('public.battle_identities') AS bytes"))[0].bytes;
     console.log("Compacted battle tables bytes:",size);
-  }, 180_000);
+  }, 210_000);
 
   it("writes through the real application using only the constrained writer, deduplicates and ignores friendly battles", async () => {
     const tag = "COMPACTIONFIXTURE";

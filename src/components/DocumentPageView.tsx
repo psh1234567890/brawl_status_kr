@@ -30,7 +30,7 @@ export function DocumentArticlePage({
 
   return (
     <main className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 px-4 py-10 text-gray-800">
-      <article className="mx-auto max-w-3xl rounded-3xl bg-white p-6 shadow-xl sm:p-10">
+      <article className="mx-auto min-w-0 max-w-3xl rounded-3xl bg-white p-6 shadow-xl [overflow-wrap:anywhere] sm:p-10">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href={localizedHref(locale, "/")}

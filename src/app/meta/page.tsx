@@ -11,7 +11,7 @@ import brandStyles from "../../components/brand/brand.module.css";
 import OwnedBrawlerRecommendations from "../../components/OwnedBrawlerRecommendations";
 import { generatedBrawlerImageIdByName } from "../../constants/generatedBrawlTranslations";
 import { META_WINDOW_DAYS } from "../../constants/meta";
-import { numberLocales, type Locale } from "../../i18n/config";
+import { localizedHref, numberLocales, type Locale } from "../../i18n/config";
 import { recommendationEvidenceMessages } from "../../i18n/recommendationEvidenceMessages";
 import { recommendationFreshnessMessages } from "../../i18n/recommendationFreshnessMessages";
 import { winRateInterval } from "../../utils/recommendationEvidence";
@@ -476,6 +476,14 @@ export default function MetaDashboard({ locale = "ko" }: { locale?: Locale }) {
           )}
         </div>
       )}
+      <section aria-labelledby="meta-methodology-heading" className="mt-6 min-w-0 rounded-xl border border-[#e5dff7] bg-[#f8f6ff] p-4 text-sm leading-6 text-[#514979] [overflow-wrap:anywhere] sm:p-5">
+        <h2 id="meta-methodology-heading" className="font-black text-[#232238]">{evidenceCopy.why}</h2>
+        <p className="mt-2">{evidenceCopy.method}</p>
+        <p className="mt-2">{evidenceCopy.limits}</p>
+        <Link href={localizedHref(locale, "/methodology")} className="mt-2 inline-flex min-h-11 items-center font-bold text-[#5842ce] underline underline-offset-4">
+          {copy.common.methodology}
+        </Link>
+      </section>
       </div>
     </main>
     <BrandFooter locale={locale} />

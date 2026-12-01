@@ -80,6 +80,8 @@ async function migrate() {
 
   try {
     await client.query("BEGIN");
+    const layout = await client.query("SELECT to_regclass('public.battle_identities') IS NOT NULL AS compact");
+    if (layout.rows[0]?.compact) throw new Error("Legacy migration is incompatible with compact battle storage.");
     for (const migration of migrations) {
       await client.query(migration);
     }
@@ -314,10 +316,6 @@ async function migrate() {
     await client.query(`
       CREATE INDEX IF NOT EXISTS battle_logs_battle_timestamp_idx
         ON battle_logs (battle_timestamp)
-    `);
-    await client.query(`
-      CREATE INDEX IF NOT EXISTS battle_logs_battle_detail_json_gin_idx
-        ON battle_logs USING gin (battle_detail_json)
     `);
     await client.query(`
       CREATE UNIQUE INDEX IF NOT EXISTS battle_logs_player_time_unique

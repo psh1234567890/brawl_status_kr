@@ -3,6 +3,7 @@ import { unstable_cache } from "next/cache";
 import { sql } from "drizzle-orm";
 import { db } from "../db";
 import { observeServerOperation } from "./observability";
+import type { BattleStorageLayout } from "./battleStorageLayout";
 
 export type PopularRow = { name: string; plays: number | string };
 type StatusRow = {
@@ -33,7 +34,8 @@ export function buildCachedDataStatusQuery() {
 // One statement uses one connection and a consistent snapshot for all aggregates.
 // Existing narrow B-tree indexes service counts; the map/brawler groups also supply totals.
 // Only public battle counts are cached; account/session data never enters this cache.
-export function buildDataStatusQuery() {
+export function buildDataStatusQuery(layout: BattleStorageLayout = "legacy") {
+  const battleKey = sql.raw(layout === "compact-v1" ? "battle_id" : "battle_fingerprint");
   return sql`
     -- Map and brawler counts come from their grouped ranking inputs.
     -- The old multi-DISTINCT aggregate forced one expensive wide index scan.
@@ -51,9 +53,9 @@ export function buildDataStatusQuery() {
     SELECT
       (SELECT coalesce(sum(plays), 0) FROM map_totals) AS "totalBattles",
       (SELECT count(*) FROM (
-        SELECT DISTINCT battle_fingerprint
+        SELECT DISTINCT ${battleKey}
         FROM battle_logs
-        WHERE battle_fingerprint IS NOT NULL
+        WHERE ${battleKey} IS NOT NULL
       ) unique_fingerprints) AS "uniqueBattles",
       (SELECT count(*) FROM (
         SELECT DISTINCT player_tag

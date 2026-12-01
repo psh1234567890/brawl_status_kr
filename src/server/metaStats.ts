@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "../db";
 import { META_WINDOW_DAYS } from "../constants/meta";
+import { getBattleStorageLayout, withDetectedBattleStorage, type BattleStorageLayout } from "./battleStorageLayout";
 
 export const MINIMUM_META_PLAYS = 5;
 export const MINIMUM_TEAM_PLAYS = 3;
@@ -116,10 +117,11 @@ export async function queryMapMetaStats(minimumPlays = MINIMUM_META_PLAYS) {
   return result;
 }
 
-export function buildCounterStatsQuery(brawler: string) {
+export function buildCounterStatsQuery(brawler: string, layout: BattleStorageLayout = "legacy") {
+  const battleKey = sql.raw(layout === "compact-v1" ? "battle_id" : "battle_fingerprint");
   return sql`
     WITH target_teams AS (
-      SELECT DISTINCT battle_fingerprint, team_index
+      SELECT DISTINCT ${battleKey}, team_index
       FROM battle_team_participants
       WHERE battle_timestamp >= now() - (${META_WINDOW_DAYS} * interval '1 day')
         AND brawler_name = ${brawler}
@@ -130,7 +132,7 @@ export function buildCounterStatsQuery(brawler: string) {
         participants.result AS opponent_result
       FROM battle_team_participants AS participants
       JOIN target_teams ON
-        target_teams.battle_fingerprint = participants.battle_fingerprint
+        target_teams.${battleKey} = participants.${battleKey}
         AND target_teams.team_index <> participants.team_index
       WHERE participants.battle_timestamp >= now() - (${META_WINDOW_DAYS} * interval '1 day')
         AND participants.brawler_name IS NOT NULL
@@ -145,20 +147,23 @@ export function buildCounterStatsQuery(brawler: string) {
     FROM opponent_rows
     GROUP BY brawler
     HAVING count(*) >= ${MINIMUM_TEAM_PLAYS}
-    ORDER BY score DESC, plays DESC
+    ORDER BY score DESC, plays DESC, brawler ASC
     LIMIT 50
   `;
 }
 
 export async function queryCounterStats(brawler: string) {
-  return db.execute<CounterRow>(buildCounterStatsQuery(brawler));
+  const layout = getBattleStorageLayout();
+  if (layout === "auto") return withDetectedBattleStorage(false, (tx, detected) => tx.execute<CounterRow>(buildCounterStatsQuery(brawler, detected)));
+  return db.execute<CounterRow>(buildCounterStatsQuery(brawler, layout));
 }
 
-export function buildTeamCompStatsQuery(mapName: string) {
+export function buildTeamCompStatsQuery(mapName: string, layout: BattleStorageLayout = "legacy") {
+  const battleKey = sql.raw(layout === "compact-v1" ? "battle_id" : "battle_fingerprint");
   return sql`
     WITH battle_teams AS (
       SELECT
-        battle_fingerprint,
+        ${battleKey},
         map,
         team_index,
         result,
@@ -167,7 +172,7 @@ export function buildTeamCompStatsQuery(mapName: string) {
       WHERE battle_timestamp >= now() - (${META_WINDOW_DAYS} * interval '1 day')
         AND (${mapName} = '' OR map = ${mapName})
         AND brawler_name IS NOT NULL
-      GROUP BY battle_fingerprint, map, team_index, result
+      GROUP BY ${battleKey}, map, team_index, result
       HAVING count(*) >= 2
     )
     SELECT
@@ -180,13 +185,15 @@ export function buildTeamCompStatsQuery(mapName: string) {
     FROM battle_teams
     GROUP BY map, team
     HAVING count(*) >= ${MINIMUM_TEAM_PLAYS}
-    ORDER BY score DESC, plays DESC
+    ORDER BY score DESC, plays DESC, map ASC, team ASC
     LIMIT 80
   `;
 }
 
 export async function queryTeamCompStats(mapName: string) {
-  return db.execute<TeamCompRow>(buildTeamCompStatsQuery(mapName));
+  const layout = getBattleStorageLayout();
+  if (layout === "auto") return withDetectedBattleStorage(false, (tx, detected) => tx.execute<TeamCompRow>(buildTeamCompStatsQuery(mapName, detected)));
+  return db.execute<TeamCompRow>(buildTeamCompStatsQuery(mapName, layout));
 }
 
 export function buildTeamMapsQuery() {

@@ -47,7 +47,8 @@
       "@vercel/cli-config": "0.3.8"
     },
     "esbuild": "0.28.1",
-    "postcss": "8.5.28"
+    "postcss": "8.5.28",
+    "cross-spawn": "7.1.2"
   },
   "devDependencies": {
     "@brawl-status/next-lint-glob": "file:tools/next-lint-glob",

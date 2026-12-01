@@ -9,13 +9,17 @@ export async function inspectBattleLayout(client) {
       EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('public.battle_logs')
         AND attname='battle_fingerprint' AND NOT attisdropped) AS log_legacy,
       EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('public.battle_team_participants')
-        AND attname='battle_fingerprint' AND NOT attisdropped) AS participant_legacy
+        AND attname='battle_fingerprint' AND NOT attisdropped) AS participant_legacy,
+      EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('public.battle_logs')
+        AND attname='battle_detail' AND atttypid='text'::regtype AND NOT attisdropped) AS raw_json,
+      EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('public.battle_logs')
+        AND attname='battle_detail_json' AND atttypid='jsonb'::regtype AND NOT attisdropped) AS jsonb
   `);
-  if (row.dictionary && row.log_id && row.participant_id && !row.log_legacy && !row.participant_legacy) {
+  if (row.dictionary && row.log_id && row.participant_id && !row.log_legacy && !row.participant_legacy && !row.raw_json && row.jsonb) {
     return { name: "compact-v1", key: "battle_id" };
   }
-  if (!row.dictionary && !row.log_id && !row.participant_id && row.log_legacy && row.participant_legacy) {
-    return { name: "legacy", key: "battle_fingerprint" };
+  if (row.jsonb && !row.dictionary && !row.log_id && !row.participant_id && row.log_legacy && row.participant_legacy) {
+    return { name: row.raw_json ? "legacy" : "legacy-jsonb", key: "battle_fingerprint" };
   }
   throw new Error("Unknown or partially migrated battle schema; refuse backup/check/restore.");
 }

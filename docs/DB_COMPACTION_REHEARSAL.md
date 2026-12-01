@@ -46,3 +46,11 @@ No live DDL, data deletion, environment changes, or production deployment were
 performed in this rehearsal. Approximate full DB size after compaction:
 340 MB, based on clone measurements plus other existing database relations.
 Actual production size is not yet verified.
+
+## Production-readiness checkpoint
+
+- 2026-12-01: actual production physical disk 2 GB, 52% used before index removal; dashboard WAL 128 MB. Do not infer rewrite peak capacity solely from database quota.
+- The unused nonunique JSONB GIN index was removed with DROP INDEX CONCURRENTLY after verified TLS, backup checksum, dependency and last-use checks. Production DB measured 751,438,995 -> 669,994,131 bytes. No data rows were deleted. Health, meta, events, status, counters and teams returned HTTP 200.
+- Backup inspection and restore understand both layouts. SHA-256, row counts, participant/identity counts, index and RLS validation were exercised on disposable synthetic archives; corrupted archives were rejected. Existing account deletion protections remain in place. Full production backup/restore race and account handling still require review before cutover.
+- Production code now detects committed battle layout inside a transaction with table locks; automatic layout detection, compact writes, and reverse migration passed the four integration tests using the restored production schema and synthetic rows. Previous full-data rehearsal covered logical checksums and query parity.
+- Full normalization remains unexecuted in production. Gate: compatible production release verified, fresh backup, production-specific migration and disk/WAL peak rehearsal, coordinated cutover and post-cutover checks. Rehearsal SQL remains intentionally local-only.

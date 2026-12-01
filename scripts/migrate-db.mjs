@@ -318,10 +318,6 @@ async function migrate() {
         ON battle_logs (battle_timestamp)
     `);
     await client.query(`
-      CREATE INDEX IF NOT EXISTS battle_logs_battle_detail_json_gin_idx
-        ON battle_logs USING gin (battle_detail_json)
-    `);
-    await client.query(`
       CREATE UNIQUE INDEX IF NOT EXISTS battle_logs_player_time_unique
         ON battle_logs (player_tag, battle_time)
     `);

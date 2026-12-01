@@ -52,14 +52,17 @@ export function buildCompactParticipantInsert(rows: CompactParticipant[]) {
   `;
 }
 
-export async function saveCompactBattleBatch(logs: CompactLog[], participants: CompactParticipant[]) {
+export async function insertCompactBattleBatch(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], logs: CompactLog[], participants: CompactParticipant[]) {
   if (!logs.length) return;
   const fingerprints = [...new Set([...logs, ...participants].map(row => row.battleFingerprint))];
   // A missing dictionary entry fails NOT NULL; never silently skip it.
   // Commit the identity, logs and participants together, without fallback.
-  await db.transaction(async tx => {
-    await tx.execute(buildIdentityInsert(fingerprints));
-    await tx.execute(buildCompactLogInsert(logs));
-    if (participants.length) await tx.execute(buildCompactParticipantInsert(participants));
-  });
+  await tx.execute(buildIdentityInsert(fingerprints));
+  await tx.execute(buildCompactLogInsert(logs));
+  if (participants.length) await tx.execute(buildCompactParticipantInsert(participants));
+}
+
+export async function saveCompactBattleBatch(logs: CompactLog[], participants: CompactParticipant[]) {
+  if (!logs.length) return;
+  await db.transaction(tx => insertCompactBattleBatch(tx, logs, participants));
 }

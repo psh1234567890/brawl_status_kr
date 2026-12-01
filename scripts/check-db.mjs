@@ -1,5 +1,6 @@
 import dotenv from "dotenv";
 import pg from "pg";
+import { inspectBattleLayout } from "./battle-storage-inspect.mjs";
 
 dotenv.config({ path: ".env.local" });
 
@@ -8,10 +9,12 @@ const pool = new Pool({
   connectionString: process.env.DIRECT_URL ?? process.env.DATABASE_URL,
 });
 
+const layout = await inspectBattleLayout(pool);
+console.log("Battle storage layout:", layout.name);
 const { rows } = await pool.query(`
   SELECT
     count(*)::int AS total,
-    count(*) FILTER (WHERE battle_fingerprint IS NULL)::int AS missing_fingerprint,
+    count(*) FILTER (WHERE ${layout.key} IS NULL)::int AS missing_fingerprint,
     count(*) FILTER (WHERE battle_timestamp IS NULL)::int AS missing_timestamp,
     count(*) FILTER (WHERE battle_detail_json IS NULL)::int AS missing_json,
     count(*) FILTER (WHERE brawler_id IS NULL)::int AS missing_brawler_id,
@@ -76,10 +79,10 @@ const indexCoverage = await pool.query(`
 const existingIndexes = new Set(indexCoverage.rows.map((row) => row.indexname));
 const requiredIndexes = [
   "battle_logs_player_time_unique",
-  "battle_logs_player_fingerprint_unique",
+  ...(layout.name === "compact-v1" ? ["battle_logs_player_battle_unique", "battle_logs_battle_id_idx"] : [
+    "battle_logs_player_fingerprint_unique", "battle_logs_battle_fingerprint_idx",
+  ]),
   "battle_logs_player_tag_idx",
-  "battle_logs_battle_fingerprint_idx",
-  "battle_logs_battle_detail_json_gin_idx",
   "battle_logs_map_brawler_idx",
   "battle_logs_battle_timestamp_idx",
 ];

@@ -43,7 +43,7 @@ ALTER TABLE public.battle_team_participants ADD FOREIGN KEY(battle_id) REFERENCE
 DROP MATERIALIZED VIEW analytics_private.collection_status_snapshot;
 ALTER TABLE public.battle_logs DROP COLUMN battle_detail, DROP COLUMN battle_fingerprint;
 ALTER TABLE public.battle_team_participants DROP COLUMN battle_fingerprint;
-DROP INDEX public.battle_logs_battle_detail_json_gin_idx;
+DROP INDEX IF EXISTS public.battle_logs_battle_detail_json_gin_idx;
 CREATE UNIQUE INDEX battle_logs_player_battle_unique ON public.battle_logs(player_tag,battle_id);
 CREATE INDEX battle_logs_battle_id_idx ON public.battle_logs(battle_id);
 CREATE UNIQUE INDEX battle_team_participants_battle_team_player_unique ON public.battle_team_participants(battle_id,team_index,player_tag);

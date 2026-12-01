@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "../db";
 import { META_WINDOW_DAYS } from "../constants/meta";
-import { getBattleStorageLayout, type BattleStorageLayout } from "./battleStorageLayout";
+import { getBattleStorageLayout, withDetectedBattleStorage, type BattleStorageLayout } from "./battleStorageLayout";
 
 export const MINIMUM_META_PLAYS = 5;
 export const MINIMUM_TEAM_PLAYS = 3;
@@ -153,7 +153,9 @@ export function buildCounterStatsQuery(brawler: string, layout: BattleStorageLay
 }
 
 export async function queryCounterStats(brawler: string) {
-  return db.execute<CounterRow>(buildCounterStatsQuery(brawler, getBattleStorageLayout()));
+  const layout = getBattleStorageLayout();
+  if (layout === "auto") return withDetectedBattleStorage(false, (tx, detected) => tx.execute<CounterRow>(buildCounterStatsQuery(brawler, detected)));
+  return db.execute<CounterRow>(buildCounterStatsQuery(brawler, layout));
 }
 
 export function buildTeamCompStatsQuery(mapName: string, layout: BattleStorageLayout = "legacy") {
@@ -189,7 +191,9 @@ export function buildTeamCompStatsQuery(mapName: string, layout: BattleStorageLa
 }
 
 export async function queryTeamCompStats(mapName: string) {
-  return db.execute<TeamCompRow>(buildTeamCompStatsQuery(mapName, getBattleStorageLayout()));
+  const layout = getBattleStorageLayout();
+  if (layout === "auto") return withDetectedBattleStorage(false, (tx, detected) => tx.execute<TeamCompRow>(buildTeamCompStatsQuery(mapName, detected)));
+  return db.execute<TeamCompRow>(buildTeamCompStatsQuery(mapName, layout));
 }
 
 export function buildTeamMapsQuery() {

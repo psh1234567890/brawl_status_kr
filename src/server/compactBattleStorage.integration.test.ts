@@ -28,6 +28,7 @@ describe.skipIf(!testUrl || !container)("compaction rehearsal on restored Postgr
   let save: typeof import("./battleLogs").saveBattleLogs;
   let queries: typeof import("./metaStats");
   let dataStatus: typeof import("./dataStatus");
+  let detect: typeof import("./battleStorageLayout").withDetectedBattleStorage;
   const stableNow = "2026-12-01T04:51:38Z";
   async function query(q: string, params?: unknown[]) {
     return (await admin.query(q, params)).rows;
@@ -69,13 +70,16 @@ describe.skipIf(!testUrl || !container)("compaction rehearsal on restored Postgr
     save = (await import("./battleLogs")).saveBattleLogs;
     queries = await import("./metaStats");
     dataStatus = await import("./dataStatus");
+    detect = (await import("./battleStorageLayout")).withDetectedBattleStorage;
   });
   afterAll(async () => { await admin.end(); if (db) await db.$client.end(); });
   it("preserves every logical row and five statistics query outputs after normalization", async () => {
+    expect(await detect(false, async (_tx, layout) => layout)).toBe("legacy");
     before = await logicalHashes("legacy");
     beforeStats = await stats("legacy");
     const baseline = (await query("SELECT to_jsonb(s)-'refreshed_at' AS value FROM analytics_private.collection_status_snapshot s"))[0].value;
     await apply("scripts/db-compaction/compact-rehearsal.sql");
+    expect(await detect(false, async (_tx, layout) => layout)).toBe("compact-v1");
     expect(await logicalHashes("compact-v1")).toEqual(before);
     expect(await stats("compact-v1")).toEqual(beforeStats);
     expect((await query("SELECT to_jsonb(s)-'refreshed_at' AS value FROM analytics_private.collection_status_snapshot s"))[0].value).toEqual(baseline);
@@ -111,6 +115,7 @@ describe.skipIf(!testUrl || !container)("compaction rehearsal on restored Postgr
     compact = await logicalHashes("compact-v1");
     const compactStats = await stats("compact-v1");
     await apply("scripts/db-compaction/rollback-rehearsal.sql");
+    expect(await detect(false, async (_tx, layout) => layout)).toBe("legacy");
     expect(await logicalHashes("legacy")).toEqual(compact);
     expect(await stats("legacy")).toEqual(compactStats);
     expect((await query("SELECT count(*) AS n FROM public.battle_logs WHERE battle_detail::jsonb IS DISTINCT FROM battle_detail_json"))[0].n).toBe("0");

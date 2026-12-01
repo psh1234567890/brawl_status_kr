@@ -1,7 +1,10 @@
 import { readFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import pg from "pg";
+import { inspectBattleRows, inspectBattleIndexes } from "./battle-storage-inspect.mjs";
 import {
   applyDeletionManifest,
   verifyDeletionManifest,
@@ -23,6 +26,12 @@ if (!path.isAbsolute(archivePath) || !archivePath.endsWith(".dump")) {
 
 const manifest = JSON.parse(await readFile(`${archivePath}.json`, "utf8"));
 if (manifest.archive !== path.basename(archivePath)) throw new Error("Backup manifest does not match the archive name.");
+const hash = createHash("sha256");
+for await (const chunk of createReadStream(archivePath)) hash.update(chunk);
+if (hash.digest("hex") !== manifest.sha256) throw new Error("Backup SHA-256 mismatch.");
+if (!Number.isSafeInteger(manifest.serverMajor) || manifest.serverMajor < 10 || manifest.serverMajor > 30) {
+  throw new Error("Invalid backup PostgreSQL major version.");
+}
 const deletionManifestPath = explicitDeletionManifestPath
   ? path.resolve(explicitDeletionManifestPath)
   : manifest.deletionManifest?.file
@@ -60,6 +69,9 @@ try {
   );
   started = true;
   waitForPostgres(containerName);
+  // pg_restore --no-owner --no-privileges still restores policy role names.
+  runSafe("docker", ["exec", containerName, "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c",
+    "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN; CREATE ROLE brawl_netlify_runtime NOLOGIN; CREATE ROLE brawl_netlify_writer NOLOGIN;"], "isolated policy roles");
 
   runSafe("docker", ["exec", containerName, "createdb", "-U", "postgres", "brawl_restore_test"], "test database creation");
   runSafe(
@@ -120,6 +132,13 @@ try {
     }
   }
   const restored = await inspectRestore(hostPort);
+  if (manifest.battleLayout !== undefined) {
+    assertEqual("battle layout", restored.battleLayout, manifest.battleLayout);
+    assertEqual("battle participant count", restored.battleParticipants, manifest.battleParticipants);
+    assertEqual("battle identity count", restored.battleIdentities, manifest.battleIdentities);
+    const missingBattleIndexes = manifest.battleIndexes.filter(name => !restored.battleIndexes.includes(name));
+    if (missingBattleIndexes.length) throw new Error("Restore verification failed: missing battle storage indexes.");
+  }
   assertEqual("battle_logs row count", restored.battleLogs.total, manifest.battleLogs.total);
   assertEqual("missing fingerprint count", restored.battleLogs.missing_fingerprint, manifest.battleLogs.missing_fingerprint);
   assertEqual("missing timestamp count", restored.battleLogs.missing_timestamp, manifest.battleLogs.missing_timestamp);
@@ -147,14 +166,8 @@ async function inspectRestore(port) {
   const client = new Client({ connectionString: `postgresql://postgres@127.0.0.1:${port}/brawl_restore_test` });
   await client.connect();
   try {
-    const { rows: battleRows } = await client.query(`
-      SELECT
-        count(*)::int AS total,
-        count(*) FILTER (WHERE battle_fingerprint IS NULL)::int AS missing_fingerprint,
-        count(*) FILTER (WHERE battle_timestamp IS NULL)::int AS missing_timestamp,
-        count(*) FILTER (WHERE battle_detail_json IS NULL)::int AS missing_json
-      FROM battle_logs
-    `);
+    const battle = await inspectBattleRows(client);
+    const battleIndexes = await inspectBattleIndexes(client);
     const { rows: indexRows } = await client.query(`
       SELECT indexname
       FROM pg_indexes
@@ -167,7 +180,11 @@ async function inspectRestore(port) {
       WHERE oid = 'public.battle_logs'::regclass
     `);
     return {
-      battleLogs: battleRows[0],
+      battleLayout: battle.layout,
+      battleLogs: battle.counts,
+      battleParticipants: battle.participants,
+      battleIdentities: battle.identities,
+      battleIndexes,
       indexes: indexRows.map((row) => row.indexname),
       rls: rlsRows[0] ?? null,
     };

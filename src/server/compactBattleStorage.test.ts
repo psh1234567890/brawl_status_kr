@@ -9,6 +9,8 @@ const dialect = new PgDialect();
 describe("compact battle storage contracts", () => {
   it("is opt-in and rejects unknown layouts", () => {
     expect(getBattleStorageLayout({})).toBe("legacy");
+    expect(getBattleStorageLayout({ NODE_ENV: "production" })).toBe("auto");
+    expect(getBattleStorageLayout({ BRAWLOOP_BATTLE_STORAGE_LAYOUT: "auto" })).toBe("auto");
     expect(getBattleStorageLayout({ BRAWLOOP_BATTLE_STORAGE_LAYOUT: "compact-v1" })).toBe("compact-v1");
     expect(() => getBattleStorageLayout({ BRAWLOOP_BATTLE_STORAGE_LAYOUT: "invalid" })).toThrow();
   });

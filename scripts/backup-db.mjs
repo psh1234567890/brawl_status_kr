@@ -6,6 +6,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import dotenv from "dotenv";
 import pg from "pg";
+import { inspectBattleRows, inspectBattleIndexes } from "./battle-storage-inspect.mjs";
 import {
   buildDeletionManifest,
   readActiveDeletionRows,
@@ -164,7 +165,11 @@ try {
     sourceEnv,
     serverVersionNum: sourceSnapshot.serverVersionNum,
     serverMajor: sourceSnapshot.serverMajor,
+    battleLayout: sourceSnapshot.battleLayout,
     battleLogs: sourceSnapshot.battleLogs,
+    battleParticipants: sourceSnapshot.battleParticipants,
+    battleIdentities: sourceSnapshot.battleIdentities,
+    battleIndexes: sourceSnapshot.battleIndexes,
     requiredIndexes: sourceSnapshot.requiredIndexes,
     rls: sourceSnapshot.rls,
     account: sourceSnapshot.account,
@@ -204,14 +209,8 @@ async function inspectSource(connectionString) {
     const serverMajor = Math.floor(Number(serverVersionNum) / 10000);
     if (!Number.isFinite(serverMajor) || serverMajor < 10) throw new Error("Unsupported PostgreSQL server version.");
 
-    const { rows: battleRows } = await client.query(`
-      SELECT
-        count(*)::int AS total,
-        count(*) FILTER (WHERE battle_fingerprint IS NULL)::int AS missing_fingerprint,
-        count(*) FILTER (WHERE battle_timestamp IS NULL)::int AS missing_timestamp,
-        count(*) FILTER (WHERE battle_detail_json IS NULL)::int AS missing_json
-      FROM battle_logs
-    `);
+    const battle = await inspectBattleRows(client);
+    const battleIndexes = await inspectBattleIndexes(client);
     const { rows: indexRows } = await client.query(`
       SELECT indexname
       FROM pg_indexes
@@ -241,7 +240,11 @@ async function inspectSource(connectionString) {
     return {
       serverVersionNum,
       serverMajor,
-      battleLogs: battleRows[0],
+      battleLayout: battle.layout,
+      battleLogs: battle.counts,
+      battleParticipants: battle.participants,
+      battleIdentities: battle.identities,
+      battleIndexes,
       requiredIndexes: indexRows.map((row) => row.indexname),
       rls: rlsRows[0] ?? null,
       account,

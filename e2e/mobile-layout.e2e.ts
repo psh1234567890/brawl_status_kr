@@ -38,3 +38,19 @@ for (const width of [320, 375, 768]) {
     }
   });
 }
+
+for (const width of [320, 360]) {
+  test("localized legal pages fit " + width + "px", async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    for (const locale of ["de", "ru"]) {
+      for (const route of ["/privacy", "/about", "/terms", "/contact"]) {
+        const pathname = "/" + locale + route;
+        const response = await page.goto(pathname, { waitUntil: "domcontentloaded" });
+        expect(response?.status()).toBe(200);
+        await expect(page.locator("main h1")).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), pathname).toBeLessThanOrEqual(width + 1);
+      }
+    }
+  });
+}

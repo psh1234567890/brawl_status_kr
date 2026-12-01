@@ -52,3 +52,12 @@ test("missing recency metadata does not invent recent counts or warnings", async
   await expect(page.getByText(freshness.recent, { exact: true })).toHaveCount(0);
   await expect(page.getByText(freshness.low, { exact: true })).toHaveCount(0);
 });
+
+test("methodology is visible even when recommendation data is unavailable", async ({ page }) => {
+  await page.route("**/api/meta", route => route.fulfill({ status: 503, json: { error: "Unavailable" } }));
+  await page.goto("/en/meta");
+  const guide = page.locator("section[aria-labelledby=meta-methodology-heading]");
+  await expect(guide.getByText(recommendationEvidenceMessages.en.method, { exact: true })).toBeVisible();
+  await expect(guide.getByText(recommendationEvidenceMessages.en.limits, { exact: true })).toBeVisible();
+  await expect(guide.locator("a")).toHaveAttribute("href", "/en/methodology");
+});

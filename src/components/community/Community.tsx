@@ -6,6 +6,7 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { useAccount } from "../../hooks/useAccount";
 import { localizedHref, numberLocales, type Locale } from "../../i18n/config";
 import { getCommunityMessages } from "../../i18n/communityMessages";
+import { privacyReportLabels } from "../../i18n/privacyComplianceMessages";
 import { getCommunityFormMessages } from "../../i18n/communityFormMessages";
 import { communityImageError, getCommunityImageMessages } from "../../i18n/communityImageMessages";
 import { CommunityPhotoPicker, EvidencePhotos } from "./CommunityPhotos";
@@ -37,7 +38,10 @@ export function useCommunityRead<T>(url: string | null, scope: string) {
 }
 export function CommunityRules({ locale }: { locale: Locale }) {
   const copy = getCommunityMessages(locale);
-  return <details className={styles.rules}><summary>{copy.rulesTitle}</summary><p>{copy.rulesBody}</p><p>{copy.publicNotice}</p><p>{copy.privacy}</p></details>;
+  return <div className={styles.rules}>
+    <Link className={styles.reportLink} prefetch={false} href={localizedHref(locale, "/privacy")}>{privacyReportLabels[locale]}</Link>
+    <details><summary>{copy.rulesTitle}</summary><p>{copy.rulesBody}</p><p>{copy.publicNotice}</p><p>{copy.privacy}</p></details>
+  </div>;
 }
 export function CommunityGate({ locale }: { locale: Locale }) {
   const copy = getCommunityMessages(locale);

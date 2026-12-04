@@ -2,8 +2,20 @@ import { describe, expect, it } from "vitest";
 import { locales } from "./config";
 import { getDocumentPageMessages } from "./documentPageMessages";
 import { privacyRevisionMessages } from "./privacyRevisionMessages";
+import { privacyComplianceMessages, privacyReportLabels } from "./privacyComplianceMessages";
 
 describe("document page messages", () => {
+  it("exposes privacy requests, Google data minimization, and operational processing in every locale", () => {
+    for (const locale of locales) {
+      const notice = privacyComplianceMessages[locale];
+      const section = getDocumentPageMessages(locale).privacy.sections.find(s => s.title === notice.title);
+      expect(section?.blocks).toEqual([notice.rights, notice.auth, notice.providers].map(text => ({ type: "paragraph", text })));
+      expect(notice.rights).toContain("{email}");
+      expect(privacyReportLabels[locale]).toBeTruthy();
+      for (const provider of ["Supabase", "Netlify", "Vercel Blob", "GitHub Actions", "Google"]) expect(notice.providers).toContain(provider);
+      expect(notice.auth).toContain("30");
+    }
+  });
   it("contains the same pages and section/block structure in every locale", () => {
     const ko = getDocumentPageMessages("ko");
     const pageKeys = Object.keys(ko) as Array<keyof typeof ko>;

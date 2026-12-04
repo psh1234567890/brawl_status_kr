@@ -3,6 +3,32 @@ import { getAccountMessages } from "../src/i18n/accountMessages";
 import { locales, localizedHref } from "../src/i18n/config";
 import { getMessages } from "../src/i18n/messages";
 
+test("privacy rights and community report link are visible without the heavy body font", async ({ page, context }) => {
+  await context.addCookies([{ name: "brawl-locale", value: "ko", url: "http://localhost:3020" }]);
+  const fontRequests: string[] = [];
+  page.on("request", request => {
+    if (request.resourceType() === "font") fontRequests.push(request.url());
+  });
+  await page.route("**/*", async route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== "http://localhost:3020") return route.abort();
+    if (url.pathname === "/api/account") return route.fulfill({ json: { state: "guest", syncEnabled: false } });
+    if (url.pathname === "/api/community/posts") return route.fulfill({ json: { posts: [], hasMore: false } });
+    if (url.pathname.startsWith("/api/")) return route.fulfill({ status: 204 });
+    return route.continue();
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/community");
+  await expect(page.getByRole("link", { name: "개인정보·권리침해 신고 및 삭제 요청", exact: true })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  expect(fontRequests.some(url => url.includes("PretendardVariable.woff2"))).toBe(false);
+  await page.getByRole("link", { name: "개인정보·권리침해 신고 및 삭제 요청", exact: true }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByRole("heading", { name: "개인정보 권리 행사 및 처리 안내", exact: true })).toBeVisible();
+  await expect(page.getByText(/1833-6972/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test("home exposes current maps above the fold and removes expired rotations", async ({ context, page }) => {
   await context.addCookies([{ name: "brawl-locale", value: "ko", url: "http://localhost:3020" }]);
   await page.route("**/api/account", route => route.fulfill({ json: { state: "guest", syncEnabled: false } }));

@@ -1,10 +1,4 @@
 @font-face {
-  font-family: "Brand Pretendard";
-  src: url("/fonts/brand/PretendardVariable.woff2") format("woff2");
-  font-weight: 100 900;
-  font-display: swap;
-}
-@font-face {
   font-family: "Brand Lilita";
   src: url("/fonts/brand/LilitaOne-Regular.ttf") format("truetype");
   font-weight: 400;
@@ -20,7 +14,7 @@
   min-height: 100vh;
   background: #fff;
   color: var(--ink);
-  font-family: "Brand Pretendard", sans-serif;
+  font-family: var(--font-sans, system-ui, sans-serif);
   font-size: 16px;
   line-height: 1.5;
   overflow-x: clip;

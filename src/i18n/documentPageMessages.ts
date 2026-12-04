@@ -3,6 +3,7 @@ import { searchTagNoticeMessages } from "./searchTagNoticeMessages";
 import { engagementPrivacyMessages, engagementPrivacyTitles } from "./engagementPrivacyMessages";
 import { productPrivacyMessages } from "./productPrivacyMessages";
 import { privacyRevisionMessages } from "./privacyRevisionMessages";
+import { privacyComplianceMessages } from "./privacyComplianceMessages";
 import { getCompetitiveMessages } from "./minigames/competitiveMessages";
 import launchPolicy from "../../docs/ACCOUNT_LAUNCH_POLICY.json";
 
@@ -3198,6 +3199,11 @@ for (const locale of locales) {
 export function getDocumentPageMessages(locale: Locale) {
   const content = documentPageMessages[locale];
   const revision = privacyRevisionMessages[locale];
+  const compliance = privacyComplianceMessages[locale];
+  const complianceNotice: DocumentSection = {
+    title: compliance.title,
+    blocks: [compliance.rights, compliance.auth, compliance.providers].map(text => ({ type: "paragraph" as const, text })),
+  };
   const securityNotice: DocumentSection = {
     title: revision.securityTitle,
     blocks: [{ type: "paragraph", text: revision.security }],
@@ -3206,7 +3212,7 @@ export function getDocumentPageMessages(locale: Locale) {
     ...content,
     privacy: {
       ...content.privacy,
-      sections: [...content.privacy.sections, securityNotice, usagePrivacyNotice[locale], searchTagPrivacyNotice[locale], competitivePrivacyNotice[locale], {
+      sections: [...content.privacy.sections, securityNotice, complianceNotice, usagePrivacyNotice[locale], searchTagPrivacyNotice[locale], competitivePrivacyNotice[locale], {
         title: engagementPrivacyTitles[locale],
         blocks: [
           { type: "paragraph" as const, text: engagementPrivacyMessages[locale] },

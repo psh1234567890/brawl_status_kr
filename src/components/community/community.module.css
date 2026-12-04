@@ -10,6 +10,7 @@
 .rules { padding: 12px 0; margin-top: 24px; border-top: 1px solid #e5e5e9; font-size: 12px; line-height: 1.8; }
 .rules summary { min-height: 44px; cursor: pointer; font-weight: 750; }
 .rules p { max-width: 75ch; margin-top: 8px; }
+.reportLink { display: inline-flex; align-items: center; min-height: 44px; color: #5842ce; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .notice { padding: 16px 0; color: #686875; font-size: 13px; line-height: 1.8; }
 .login { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 20px; border: 1px solid #e4dff5; border-radius: 12px; background: #f6f3ff; font-size: 14px; }
 .row { display: block; padding: 20px 2px; border-bottom: 1px solid #e5e5e9; }

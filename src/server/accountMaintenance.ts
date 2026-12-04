@@ -77,7 +77,9 @@ export async function cleanupCommunityImages(deadline?: AbortSignal) {
 }
 
 export async function runAccountMaintenance(deadline?: AbortSignal) {
+  deadline?.throwIfAborted();
   const accounts = await cleanupExpiredAccountData();
+  if (!accounts.cleaned) return { ...accounts, images: { expired: 0, deleted: 0, retry: 0 } };
   const images = await cleanupCommunityImages(deadline);
   return { ...accounts, images };
 }

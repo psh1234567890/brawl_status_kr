@@ -76,4 +76,17 @@ Evidence:
 
 Supercell's official fan policy (updated 2023-09-27) distinguishes fan guides and discussion from new games made with its assets, even free games. Existing disclaimer and noncommercial operation do not independently authorize a game. Keep the review gate open; obtain rights clarification or redesign affected features before treating them as compliant. See https://supercell.com/en/fan-content-policy/.
 
+### Comparable fan sites and API license follow-up
+
+- Brawlify's public About page identifies its stats, match history and Creator Code. Its privacy policy identifies Tribe Gaming and describes processing of public game data. This is a useful comparison, not proof of any particular private license or violation.
+- Supercell's 2023 community-sites announcement explicitly permits approved premium features for qualifying Creator Program sites. Do not infer that Brawloop has the same approval.
+- Brawlify CDN's README requires compliance with Supercell's policy. Availability of CDN files does not authorize every downstream use.
+- Review quiz and silhouette routes separately from guides, statistics and factual comparisons. Ask the rights holder whether the actual quiz formats and image transformations are covered. Keep the existing code and data intact pending a decision; do not infer permission from another site's longevity.
+- The official Brawl Stars developer portal is a client-rendered page; the specific API agreement text and any data retention clauses were not retrievable in the public web inspection. Review the actual developer account's accepted terms before changing battle-record retention. Do not assume an API key alone establishes a perpetual data license.
+- Sources: https://brawlify.com/about ; https://brawlify.com/about/privacy-policy ; https://github.com/Brawlify/CDN ; https://supercell.com/en/news/next-step-community-sites/ ; https://developer.brawlstars.com/
+
+### Maintenance verification
+
+- Add isolated unit tests for expiry predicates, an absent safety ledger, a missing account schema, failed blob deletion retries and a pre-expired execution deadline. Skip image cleanup when the account schema is absent. No production deletion or maintenance invocation is performed by these tests.
+
 Additional cost reduction: disable automatic Next.js Link prefetch for the secondary home shortcuts, footer documents and individual community board rows. Keep primary navigation prefetch unchanged. This targets speculative requests only; actual navigation remains enabled. Measure RSC request counts after deployment; the prior total RSC traffic is not a measured prefetch total. Source: https://nextjs.org/docs/app/guides/prefetching.

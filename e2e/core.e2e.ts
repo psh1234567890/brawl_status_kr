@@ -3,6 +3,35 @@ import { getAccountMessages } from "../src/i18n/accountMessages";
 import { locales, localizedHref } from "../src/i18n/config";
 import { getMessages } from "../src/i18n/messages";
 
+test("secondary home and footer navigation still works without speculative route requests", async ({ page, context }) => {
+  await context.addCookies([{ name: "brawl-locale", value: "ko", url: "http://localhost:3020" }]);
+  const speculative: string[] = [];
+  const paths = new Set(["/status", "/contact"]);
+  page.on("request", request => {
+    const url = new URL(request.url());
+    if (paths.has(url.pathname) && (request.headers()["next-router-prefetch"] || url.searchParams.has("_rsc"))) speculative.push(url.pathname);
+  });
+  await page.route("**/*", async route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== "http://localhost:3020") return route.abort();
+    if (url.pathname === "/api/account") return route.fulfill({ json: { state: "guest", syncEnabled: false } });
+    if (url.pathname === "/api/events") return route.fulfill({ json: { active: [], upcoming: [], fetchedAt: new Date().toISOString() } });
+    if (url.pathname.startsWith("/api/")) return route.fulfill({ status: 204 });
+    return route.continue();
+  });
+  await page.goto("/");
+  const status = page.locator('a[href="/status"]:visible').first();
+  await status.scrollIntoViewIfNeeded();
+  await expect(status).toBeVisible();
+  const contact = page.locator('footer a[href="/contact"]').first();
+  await contact.scrollIntoViewIfNeeded();
+  await expect(contact).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(speculative).toEqual([]);
+  await contact.click();
+  await expect(page).toHaveURL(/\/contact$/);
+});
+
 test("privacy rights and community report link are visible without the heavy body font", async ({ page, context }) => {
   await context.addCookies([{ name: "brawl-locale", value: "ko", url: "http://localhost:3020" }]);
   const fontRequests: string[] = [];

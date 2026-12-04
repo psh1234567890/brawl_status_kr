@@ -54,3 +54,26 @@ Work in clean isolated worktree. Avoid production builds during review, use loca
 ## Incident response and data request procedure
 
 Receive reports through existing private contact, not public GitHub issues. Record minimum necessary information, verify request authority proportionately, restrict staff access, document purpose and resolution, assess applicable legal response/notification deadlines with an advisor. Contain incident, preserve relevant evidence securely, rotate affected credentials if compromised, and determine notification obligations. Remove temporary evidence when no longer needed. Do not publish real personal data in review documents.
+
+## Provider inventory follow-up (2026-12-04)
+
+This is a working evidence register, not a public transfer notice. An overseas provider's DPA or a US business address alone does not establish the Korean legal basis or the actual processing country.
+
+| Provider | Verified purpose / evidence | Remaining confirmation |
+| --- | --- | --- |
+| Supabase | Operational PostgreSQL in Singapore (ap-southeast-1). The published DPA states that the primary database and its backups are stored in the selected region. | Applicable agreement, backup retention on actual plan, support/telemetry/subprocessor locations, recipient contact. |
+| Netlify | Hosting, request handling, scheduled cleanup and private community image storage; provider docs describe a single-region Blob origin with worldwide edge caching. | Actual function and Blob regions, cache/log retention and applicable subprocessors. Trust Center lists the documents but the account-specific answers are unverified. |
+| Vercel | Private image recovery mirror; Blob supports regional store creation. | Actual store region, applicable terms, retention and deletion behavior. Do not remove mirror before an approved migration and restore test. |
+| GitHub | Encrypted account snapshots and deletion manifests through Actions. | Artifact processing countries and applicable terms, including access and expiry guarantees. |
+| Google | OAuth authentication with basic profile/email/identity scopes. | Provider role, actual countries, current consent screen and applicable privacy/processing terms. |
+
+Evidence:
+- https://supabase.com/legal/customer-resources/data-processing-addendum
+- https://supabase.com/legal/privacy-resources/data-residency-and-transfers-faq
+- https://docs.netlify.com/build/data-and-storage/netlify-blobs/
+- https://www.netlify.com/legal/subprocessors/
+- https://vercel.com/docs/vercel-blob/manage-blob-storage
+
+Supercell's official fan policy (updated 2023-09-27) distinguishes fan guides and discussion from new games made with its assets, even free games. Existing disclaimer and noncommercial operation do not independently authorize a game. Keep the review gate open; obtain rights clarification or redesign affected features before treating them as compliant. See https://supercell.com/en/fan-content-policy/.
+
+Additional cost reduction: disable automatic Next.js Link prefetch for the secondary home shortcuts, footer documents and individual community board rows. Keep primary navigation prefetch unchanged. This targets speculative requests only; actual navigation remains enabled. Measure RSC request counts after deployment; the prior total RSC traffic is not a measured prefetch total. Source: https://nextjs.org/docs/app/guides/prefetching.

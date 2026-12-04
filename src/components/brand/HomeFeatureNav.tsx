@@ -27,12 +27,14 @@ export default function HomeFeatureNav({ locale }: { locale: Locale }) {
     { href: "/status", label: copy.common.status, icon: "chart" },
     { href: "/", label: copy.common.home, icon: "search" },
   ];
-  const renderLinks = (links: typeof primary) => links.map(({ href, label, icon, className }) => <Link key={href} href={localizedHref(locale, href)} className={className}>
+  // Preserve the primary shortcuts' default prefetch; the larger secondary grid
+  // should not load every catalog and status route on each home-page visit.
+  const renderLinks = (links: typeof primary, prefetch: false | null) => links.map(({ href, label, icon, className }) => <Link key={href} prefetch={prefetch} href={localizedHref(locale, href)} className={className}>
     <span className={styles.featureIcon}><StatSymbol kind={icon} size={24} /></span>
     <span>{label}</span>
   </Link>);
   return <nav className={styles.featureNav} aria-label={copy.home.shortcuts}>
-    <div className={styles.featurePrimaryGroup}>{renderLinks(primary)}</div>
-    <div className={styles.featureSecondaryGroup}>{renderLinks(secondary)}</div>
+    <div className={styles.featurePrimaryGroup}>{renderLinks(primary, null)}</div>
+    <div className={styles.featureSecondaryGroup}>{renderLinks(secondary, false)}</div>
   </nav>;
 }

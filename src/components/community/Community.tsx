@@ -91,7 +91,7 @@ export function CommunityBoard({ locale }: { locale: Locale }) {
     {result.error && <p role="alert" className={styles.error}>{copy.unavailable}</p>}
     {result.data?.posts.length === 0 && <p className={styles.notice}>{copy.empty}</p>}
     <div className={styles.boardHead} aria-hidden="true"><span>{copy.titleLabel}</span><span>{copy.author}</span><span>{copy.date}</span></div>
-    <div className={styles.postList}>{result.data?.posts.map(entry => <Link key={entry.id} href={localizedHref(locale, `/community/${entry.id}`)} className={styles.postRow}>
+    <div className={styles.postList}>{result.data?.posts.map(entry => <Link key={entry.id} prefetch={false} href={localizedHref(locale, `/community/${entry.id}`)} className={styles.postRow}>
       <div className={styles.postTitle}><h2>{entry.title}</h2>{entry.commentCount > 0 && <span className={styles.replyCount} aria-label={`${copy.comments} ${entry.commentCount}`}>[{entry.commentCount}]</span>}
         {entry.images.length > 0 && <span className={styles.attachmentBadge} aria-label={getCommunityImageMessages(locale).label}>▧</span>}
         {entry.status !== "published" && <span className={styles.status}>{copy[entry.status]}</span>}</div>

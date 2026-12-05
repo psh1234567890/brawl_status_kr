@@ -1,5 +1,6 @@
 import "server-only";
 
+import { getContext } from "@netlify/functions";
 import { db } from "../db";
 import { isUsageOptedOut } from "./usageAnalytics";
 import { isValidPlayerTag, normalizePlayerTag } from "../utils/playerTag";
@@ -8,12 +9,19 @@ import { isProductionDeployment } from "./deployment";
 // A bounded aggregate row per hour and public player tag. Do not add IPs,
 // authenticated account IDs, cookies, or per-request rows to this table.
 export function searchVisitorCountry(request?: Request): string {
-  // The header is provided by Vercel for requests entering its edge. Never
-  // attempt to geolocate or store the raw request IP in this feature.
-  // Non-Vercel requests and missing/malformed country values remain unknown.
-  if (process.env.VERCEL !== "1" || !request) return "ZZ";
-  const country = request.headers.get("x-vercel-ip-country")?.trim().toUpperCase() ?? "";
-  return /^[A-Z]{2}$/.test(country) && country !== "ZZ" ? country : "ZZ";
+  let code: string | null | undefined;
+  if (process.env.BRAWLOOP_NETLIFY_PRODUCTION === "1") {
+    try {
+      code = getContext().geo?.country?.code;
+    } catch {
+      // There is no Netlify request context when running outside the platform.
+      return "ZZ";
+    }
+  } else if (process.env.VERCEL === "1") {
+    code = request?.headers.get("x-vercel-ip-country");
+  }
+  const country = code?.trim().toUpperCase() ?? "";
+  return /^[A-Z]{2}$/.test(country) ? country : "ZZ";
 }
 
 export async function recordSearchTag(tag: string, request?: Request): Promise<void> {

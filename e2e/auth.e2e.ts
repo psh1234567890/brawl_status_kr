@@ -75,9 +75,10 @@ test("signing out clears the cookie and revokes the synthetic session", async ({
   const session = (await context.cookies()).find((cookie) => cookie.name === "better-auth.session_token");
   expect(session).toBeDefined();
   const signedOut = await context.request.post("/api/auth/sign-out", {
-    headers: { Origin: origin },
+    headers: { Origin: origin, Accept: "application/json" },
+    data: {},
   });
-  expect(signedOut.ok()).toBe(true);
+  expect(signedOut.status()).toBe(200);
   const cleared = (await context.cookies()).some((cookie) => cookie.name === "better-auth.session_token");
   expect(cleared).toBe(false);
   expect(await (await context.request.get("/api/account")).json()).toMatchObject({ state: "guest" });

@@ -90,3 +90,22 @@ Supercell's official fan policy (updated 2023-09-27) distinguishes fan guides an
 - Add isolated unit tests for expiry predicates, an absent safety ledger, a missing account schema, failed blob deletion retries and a pre-expired execution deadline. Skip image cleanup when the account schema is absent. No production deletion or maintenance invocation is performed by these tests.
 
 Additional cost reduction: disable automatic Next.js Link prefetch for the secondary home shortcuts, footer documents and individual community board rows. Keep primary navigation prefetch unchanged. This targets speculative requests only; actual navigation remains enabled. Measure RSC request counts after deployment; the prior total RSC traffic is not a measured prefetch total. Source: https://nextjs.org/docs/app/guides/prefetching.
+
+## 2026-12-05 통합 검토
+
+- 운영 Supabase 프로젝트 API에서 싱가포르(`ap-southeast-1`)를 재확인했다. Netlify 운영 배포 메타데이터의 Functions 리전은 `cmh`(미국 오하이오)였다. Netlify Blob의 오하이오 정보는 인계 기록에 있으며 이번 조회에서 저장소 리전은 재확인하지 못했다. Vercel Blob, GitHub Actions 아티팩트와 Google OAuth의 처리 국가, 하위 처리업체와 보관 기간은 계정 적용 조건을 확인해야 한다. [Netlify Functions 리전](https://docs.netlify.com/build/functions/configuration/)
+- 최신 운영 계정 아카이브는 12월 5일 격리 DB에서 복원됐고 삭제 기록 재적용과 복원 세션 제거를 확인했다. 통합 브랜치에서도 별도의 합성 데이터 백업·복원으로 검증했다. [운영 백업 복원 결과](https://github.com/psh1234567890/brawl_status_kr/actions/runs/47456113471)
+- 게시 배포의 `account-maintenance` 예약은 매일 13:17 KST다. 통합 빌드의 로컬 유지보수 API를 격리 DB와 이미지 파일로 시험했다. 인증 없는 호출은 401이었고 만료 세션·인증 기록·동기화 영수증·요청 제한·오래된 이미지가 제거됐다. 활성 데이터는 유지됐다. 새 운영 배포의 예약 완료 로그와 실제 Blob 두 곳의 정리 결과는 별도로 확인해야 한다.
+- 개인정보 처리의 법적 근거, 실제 이용 약관과 이전 수탁 계약, 공개 동의 문구와 회원 전체 공개는 별도 검토 사항이다. [개인정보 보호법 제28조의8](https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1029334953) · [Google OAuth 운영 정책](https://developers.google.com/identity/protocols/oauth2/production-readiness/policy-compliance)
+
+### Supercell 문의 및 Creator Program 준비
+
+공식 정책은 팬 가이드·통계 등 게임을 소개하고 설명하는 콘텐츠와 게임 자산으로 만드는 새 게임을 구분한다. 전적 검색, 메타 통계와 도감은 API 사용 조건 및 이미지·상표 출처를 점검한다. 캐릭터 추측·실루엣·능력 퀴즈, 맵 퀴즈, 트로피 비교와 출시 순서 게임은 이미지·가공 자산·캐릭터 이름·게임 방식의 허용 범위를 각각 문의한다. 공개 일반 신청 요건은 만 16세 이상과 YouTube 100, Twitch 25, TikTok 1,000 이상의 팔로워 중 하나다. 웹사이트 개발자 전용 요건과 예외는 공개 안내에서 확인되지 않았다. [Fan Content Policy](https://supercell.com/en/fan-content-policy/) · [팬 사이트 안내](https://supercell.com/en/news/next-step-community-sites/) · [Creator Program](https://creators.supercell.com/)
+
+신청 자료에는 [Brawloop 운영 주소](https://www.brawl-o1.site), [공개 소스](https://github.com/psh1234567890/brawl_status_kr), 공개 기능과 한국어를 포함한 10개 언어 지원을 넣는다. 이용 규모는 측정 기간과 공개 가능 여부를 확인한 집계만 추가한다.
+
+> Hello Supercell Creator Program team,
+>
+> Brawloop is an unofficial Brawl Stars fan site that provides player lookup, battle and map statistics, and reference pages. It also has six fan-made quizzes and comparison games. Could you point us to the application route and eligibility requirements for community-site developers? We would also appreciate guidance on using supplied or third-party Brawl Stars assets in the existing quizzes, particularly silhouette transformations, character and map art, and comparison rounds. Are any of these uses eligible for written approval?
+
+기능별 전환이 필요하면 기존 미니게임 목록의 ID를 기준으로 공개 목록·홈·다국어 직접 URL·사이트맵과 세션 생성·점수 제출·공개 랭킹을 함께 제어한다. 대회와 계정 백업·삭제 경로는 이미 저장된 기록을 일관되게 처리해야 한다. 현재 게임 공개 범위와 이용자 기록은 기존 설정을 사용한다.

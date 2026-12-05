@@ -21,9 +21,16 @@ for (const width of [320, 375, 768]) {
       }));
       expect(overflow.page, `horizontal overflow ${pathname}: ${JSON.stringify(overflow)}`)
         .toBeLessThanOrEqual(overflow.viewport + 1);
-      const navigation = page.locator('nav[aria-label]').filter({ has: page.locator('a[href="/events"]') });
+      const header = page.locator("header").first();
+      const languageSwitcher = header.locator('select[aria-label]:visible').first();
+      const menu = header.locator('details > summary[aria-label]:visible').first();
+      if (!(await languageSwitcher.count()) && await menu.count()) {
+        await menu.click();
+        await expect(languageSwitcher).toBeVisible();
+      }
+      const navigation = header.locator('nav[aria-label]:visible').filter({ has: page.locator('a[href$="/events"]') });
       if (await navigation.count()) {
-        const navigationTargets = await navigation.locator("a").evaluateAll((links) =>
+        const navigationTargets = await navigation.locator("a:visible").evaluateAll((links) =>
           links.map((link) => link.getBoundingClientRect().height),
         );
         expect(
@@ -31,7 +38,6 @@ for (const width of [320, 375, 768]) {
           `undersized menu targets on ${pathname}`,
         ).toBe(true);
       }
-      const languageSwitcher = page.locator('header select[aria-label]').first();
       if (await languageSwitcher.count()) {
         expect((await languageSwitcher.boundingBox())?.height).toBeGreaterThanOrEqual(44);
       }

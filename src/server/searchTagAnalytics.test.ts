@@ -1,16 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-const query = vi.hoisted(() => vi.fn());
+const { query, getContext } = vi.hoisted(() => ({ query: vi.fn(), getContext: vi.fn() }));
 vi.mock("../db", () => ({ db: { $client: { query } } }));
+vi.mock("@netlify/functions", () => ({ getContext }));
 import { readRecentSearchTags, readSearchCountries7Days, recordSearchTag, searchVisitorCountry } from "./searchTagAnalytics";
 
 describe("automatic privacy-minimal tag analytics", () => {
   beforeEach(() => {
-    process.env.VERCEL_ENV = "production";
-    process.env.VERCEL = "1";
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("BRAWLOOP_NETLIFY_PRODUCTION", undefined);
     query.mockReset().mockResolvedValue({ rows: [] });
+    getContext.mockReset();
   });
-  afterEach(() => { delete process.env.VERCEL_ENV; delete process.env.VERCEL; });
+  afterEach(() => vi.unstubAllEnvs());
 
   it("counts a searched tag and country atomically, without visitor identifiers", async () => {
     await recordSearchTag("#9C82J8YPP", new Request("https://example.com", {
@@ -37,6 +40,26 @@ describe("automatic privacy-minimal tag analytics", () => {
     delete process.env.VERCEL;
     expect(searchVisitorCountry(request("KR"))).toBe("ZZ");
   });
+  it("uses Netlify request context for production search counts, ignoring client headers", async () => {
+    vi.stubEnv("VERCEL_ENV", undefined);
+    vi.stubEnv("VERCEL", undefined);
+    vi.stubEnv("BRAWLOOP_NETLIFY_PRODUCTION", "1");
+    getContext.mockReturnValue({ geo: { country: { code: " jp " } }, ip: "203.0.113.8" });
+    const request = new Request("https://example.com", {
+      headers: { "x-vercel-ip-country": "FR", "x-country": "DE" },
+    });
+
+    await recordSearchTag("#9C82J8YPP", request);
+    expect(query.mock.calls[0][1]).toEqual(["9C82J8YPP", "JP"]);
+    expect(JSON.stringify(query.mock.calls[0])).not.toContain("203.0.113.8");
+
+    getContext.mockReturnValueOnce({ geo: { country: { code: "JPN" } } });
+    expect(searchVisitorCountry(request)).toBe("ZZ");
+    getContext.mockReturnValueOnce({ geo: {} });
+    expect(searchVisitorCountry(request)).toBe("ZZ");
+    getContext.mockImplementationOnce(() => { throw new Error("No request context"); });
+    expect(searchVisitorCountry(request)).toBe("ZZ");
+  });
   it("does not collect on preview, invalid tag or analytics opt-out", async () => {
     process.env.VERCEL_ENV = "preview";
     await recordSearchTag("9C82J8YPP");
@@ -45,7 +68,12 @@ describe("automatic privacy-minimal tag analytics", () => {
     await recordSearchTag("9C82J8YPP", new Request("https://example.com", { headers: {
       cookie: "brawl_analytics_opt_out=1",
     } }));
+    vi.stubEnv("BRAWLOOP_NETLIFY_PRODUCTION", "1");
+    await recordSearchTag("9C82J8YPP", new Request("https://example.com", { headers: {
+      cookie: "brawl_analytics_opt_out=1",
+    } }));
     expect(query).not.toHaveBeenCalled();
+    expect(getContext).not.toHaveBeenCalled();
   });
   it("admin listing combines tags but does not join accounts or retrieve IPs", async () => {
     await readRecentSearchTags();

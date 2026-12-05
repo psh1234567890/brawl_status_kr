@@ -11,7 +11,7 @@ const account = {
   },
 };
 
-test("authorized owner gets dashboard shortcut in main and catalog header", async ({ page, context }) => {
+test("authorized owner gets dashboard shortcut in the mobile account menu", async ({ page, context }) => {
   await context.addCookies([{ name: "brawl-locale", value: "ko", url: "http://localhost:3020" }]);
   await page.route("**/api/account", route => route.fulfill({ json: account }));
   let permissionChecks = 0;
@@ -21,14 +21,16 @@ test("authorized owner gets dashboard shortcut in main and catalog header", asyn
   });
   await page.setViewportSize({ width: 375, height: 780 });
   await page.goto("/");
-  const admin = page.getByRole("link", { name: "운영자 대시보드" });
+  await page.getByRole("button", { name: "계정 메뉴: Site Operator" }).click();
+  const admin = page.getByRole("menuitem", { name: "운영자 대시보드" });
   await expect(admin).toBeVisible();
   await expect(admin).toHaveAttribute("href", "/admin/usage");
   expect(permissionChecks).toBeGreaterThan(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   await page.goto("/brawlers");
-  await expect(page.getByRole("link", { name: "운영자 대시보드" })).toBeVisible();
+  await page.getByRole("button", { name: "계정 메뉴: Site Operator" }).click();
+  await expect(admin).toHaveAttribute("href", "/admin/usage");
 });
 
 test("signed-in non-admin never gets a dashboard link", async ({ page, context }) => {

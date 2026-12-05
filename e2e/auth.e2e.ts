@@ -67,6 +67,26 @@ test("normal Google OAuth cannot start without current pre-login eligibility con
   expect((await guest.json()).signInPolicy.version).toBe(process.env.ACCOUNT_ELIGIBILITY_POLICY_VERSION);
 });
 
+test("signing out clears the cookie and revokes the synthetic session", async ({ context, syntheticAccount }, testInfo) => {
+  const origin = String(testInfo.project.use.baseURL);
+  const before = await context.request.get("/api/account");
+  expect(await before.json()).toMatchObject({ state: "account", account: { id: syntheticAccount.userId } });
+
+  const session = (await context.cookies()).find((cookie) => cookie.name === "better-auth.session_token");
+  expect(session).toBeDefined();
+  const signedOut = await context.request.post("/api/auth/sign-out", {
+    headers: { Origin: origin, Accept: "application/json" },
+    data: {},
+  });
+  expect(signedOut.status()).toBe(200);
+  const cleared = (await context.cookies()).some((cookie) => cookie.name === "better-auth.session_token");
+  expect(cleared).toBe(false);
+  expect(await (await context.request.get("/api/account")).json()).toMatchObject({ state: "guest" });
+
+  await context.addCookies([session!]);
+  expect(await (await context.request.get("/api/account")).json()).toMatchObject({ state: "guest" });
+});
+
 test("deletion reauthentication asks Google for a fresh account authentication", async ({ context, syntheticAccount }, testInfo) => {
   const origin = String(testInfo.project.use.baseURL);
   const reauth = await context.request.post("/api/account/deletion/reauth", {

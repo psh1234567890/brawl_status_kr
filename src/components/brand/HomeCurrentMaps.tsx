@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { localizedHref, numberLocales, type Locale } from "../../i18n/config";
 import { eventRotationMessages } from "../../i18n/eventRotationMessages";
 import type { EventRotationResponse, RotationEvent } from "../../types/events";
-import { translateMapName, translateModeName } from "../../utils/brawlTranslations";
+import { translateCatalogMap, translateCatalogMode, type CatalogNames } from "../../utils/catalogNameLookup";
 import { isValidPlayerTag, normalizePlayerTag } from "../../utils/playerTag";
 import { useBrowserSearch } from "../../utils/urlState";
 import GameModeIcon from "../GameModeIcon";
@@ -24,7 +24,7 @@ const clockSnapshot = () => Math.floor(Date.now() / 1_000) * 1_000;
 const serverClockSnapshot = () => 0;
 const MODE_DISPLAY_KEYS: Record<string, string> = { brawlArena: "arena", knockout5V5: "knockout5v5" };
 
-export default function HomeCurrentMaps({ locale, expanded = false }: { locale: Locale; expanded?: boolean }) {
+export default function HomeCurrentMaps({ locale, catalog, expanded = false }: { locale: Locale; catalog: CatalogNames; expanded?: boolean }) {
   const copy = eventRotationMessages[locale];
   const search = useBrowserSearch();
   const requestedTag = normalizePlayerTag(new URLSearchParams(search).get("tag") ?? "");
@@ -75,14 +75,14 @@ export default function HomeCurrentMaps({ locale, expanded = false }: { locale: 
     return <div className={expanded ? styles.grid : styles.rail}>
       {events.map(event => {
         const modeKey = MODE_DISPLAY_KEYS[event.mode] ?? event.mode;
-        const mode = translateModeName(modeKey, locale);
-        const map = translateMapName(event.map, locale);
+        const mode = translateCatalogMode(modeKey, locale, catalog);
+        const map = translateCatalogMap(event.map, catalog);
         const time = remainingTime(Date.parse(event.endTime) - now, locale);
         const params = new URLSearchParams({ map: event.map, gameMode: event.mode });
         if (selectedTag) params.set("tag", selectedTag);
         const href = `${localizedHref(locale, "/meta")}?${params}`;
         return <Link key={`${event.slotId}-${event.mapId}-${event.startTime}`} href={href} className={styles.card} aria-label={`${mode} · ${map} · ${copy.recommendation}`}>
-          <span className={styles.mode}><GameModeIcon mode={translateModeName(modeKey, "en")} size={20} /><span>{mode}</span></span>
+          <span className={styles.mode}><GameModeIcon mode={translateCatalogMode(modeKey, "en", { modes: [catalog.englishModes] })} size={20} /><span>{mode}</span></span>
           <strong>{map}</strong>
           <span className={styles.bottom}>
             <time dateTime={future ? event.startTime : event.endTime}>

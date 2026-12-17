@@ -1,4 +1,4 @@
-import { rankDict } from "../constants/brawl";
+import { rankDict } from "../constants/ranks";
 import { numberLocales, type Locale } from "../i18n/config";
 import { getComponentMessages } from "../i18n/componentMessages";
 import { formatDays, formatDuration } from "../i18n/formatters";

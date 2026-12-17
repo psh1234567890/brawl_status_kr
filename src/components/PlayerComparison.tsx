@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { rankDict } from "../constants/brawl";
+import { rankDict } from "../constants/ranks";
 import { numberLocales, type Locale } from "../i18n/config";
 import { getComparisonMessages } from "../i18n/playerComparisonMessages";
 import type { PlayerData } from "../types/brawl";

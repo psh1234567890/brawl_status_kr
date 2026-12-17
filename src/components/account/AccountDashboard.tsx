@@ -6,7 +6,7 @@ import { accountDashboardMessages } from "../../i18n/accountDashboardMessages";
 import { localizedHref, numberLocales, type Locale } from "../../i18n/config";
 import { getAccountMessages, localizedModeLabel } from "../../i18n/accountMessages";
 import { getComponentMessages } from "../../i18n/componentMessages";
-import { rankDict } from "../../constants/brawl";
+import { rankDict } from "../../constants/ranks";
 import type { PersonalBestGameId, PersonalBestRecord } from "../../utils/minigames/personalBest";
 import type { DashboardPlayer, MyRank } from "../../server/accountDashboard";
 import { isValidPlayerTag, normalizePlayerTag } from "../../utils/playerTag";

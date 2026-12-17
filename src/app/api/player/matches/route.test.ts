@@ -12,8 +12,8 @@ import { clearRateLimitBucketsForTest } from "../../../../server/rateLimit";
 import { UpstreamApiError } from "../../../../server/upstream";
 import { GET, POST } from "./route";
 
-function request(method = "POST", origin = "https://example.test") {
-  return new Request("https://example.test/api/player/matches?tag=2PYLQ", {
+function request(method = "POST", origin = "https://example.test", tag = "2PYLQ") {
+  return new Request(`https://example.test/api/player/matches?tag=${tag}`, {
     method, headers: { origin, "sec-fetch-site": "same-origin" },
   });
 }
@@ -60,6 +60,30 @@ describe("battle lookup and persistence isolation", () => {
     expect(mocks.fetch).not.toHaveBeenCalled();
     expect(mocks.save).not.toHaveBeenCalled();
     expect(mocks.sharedLimit).toHaveBeenCalledWith(expect.any(Request), "public-matches-save", 15);
+  });
+
+  it("rejects invalid tags without a shared database check", async () => {
+    expect((await POST(request("POST", "https://example.test", "INVALID"))).status).toBe(400);
+    expect(mocks.sharedLimit).not.toHaveBeenCalled();
+    expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+
+  it("coalesces overlapping and repeated saves of the same snapshot for the same tag", async () => {
+    const responses = await Promise.all([POST(request()), POST(request())]);
+    for (const response of responses) expect(await response.json()).toMatchObject({ storageStatus: "saved" });
+    await POST(request());
+    expect(mocks.save).toHaveBeenCalledOnce();
+    await POST(request("POST", "https://example.test", "2PP"));
+    mocks.fetch.mockResolvedValue({ data: { items }, freshness: { status: "live" } });
+    await POST(request());
+    expect(mocks.save).toHaveBeenCalledTimes(3);
+  });
+
+  it("retries saving the same snapshot after a failed write", async () => {
+    mocks.save.mockRejectedValueOnce(new Error("fixture"));
+    expect(await (await POST(request())).json()).toMatchObject({ storageStatus: "unavailable" });
+    expect(await (await POST(request())).json()).toMatchObject({ storageStatus: "saved" });
+    expect(mocks.save).toHaveBeenCalledTimes(2);
   });
 
   it("preserves a genuine not-found response", async () => {

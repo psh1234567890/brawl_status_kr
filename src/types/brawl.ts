@@ -145,6 +145,11 @@ export interface PlayerHistoryResponse {
   topMaps: PlayerHistoryBucket[];
 }
 
+export interface PlayerSearchSummary {
+  stats: PlayerDbStats;
+  history: PlayerHistoryResponse;
+}
+
 export interface PlayerSkinInventoryResponse {
   tag: string;
   source: "official" | "brawlace" | "mixed";

@@ -8,12 +8,30 @@ import { fetchBrawlApiSnapshot, UpstreamApiError } from "../../../../server/upst
 import type { BattleLogResponse } from "../../../../types/brawl";
 import { isValidPlayerTag, normalizePlayerTag } from "../../../../utils/playerTag";
 
-async function loadBattleLogs(request: Request, shouldSave: boolean, locallyLimited = false) {
-  const rejected = locallyLimited ? null : rejectRateLimitedRequest(
-    request,
+const savesBySnapshot = new WeakMap<BattleLogResponse, Map<string, Promise<void>>>();
+
+function saveSnapshot(tag: string, data: BattleLogResponse, items: BattleLogResponse["items"]) {
+  let saves = savesBySnapshot.get(data);
+  if (!saves) {
+    saves = new Map();
+    savesBySnapshot.set(data, saves);
+  }
+  const previous = saves.get(tag);
+  if (previous) return previous;
+  // Reuse only this exact upstream snapshot's completed write. The upstream
+  // client supplies a different object after refresh, and stale reads skip writes.
+  const saving = saveBattleLogs(tag, items).catch(error => {
+    saves.delete(tag);
+    throw error;
+  });
+  saves.set(tag, saving);
+  return saving;
+}
+
+async function loadBattleLogs(request: Request, shouldSave: boolean) {
+  const rejected = rejectRateLimitedRequest(request,
     shouldSave ? "player-matches-save" : "player-matches-read",
-    { limit: shouldSave ? 15 : 40, windowMs: 60_000 },
-  );
+    { limit: shouldSave ? 15 : 40, windowMs: 60_000 });
   if (rejected) return rejected;
 
   const { searchParams } = new URL(request.url);
@@ -23,6 +41,11 @@ async function loadBattleLogs(request: Request, shouldSave: boolean, locallyLimi
       { error: "올바른 플레이어 태그가 필요합니다." },
       { status: 400 },
     );
+  }
+
+  if (shouldSave) {
+    const sharedLimited = await rejectSharedPublicRateLimit(request, "public-matches-save", 15);
+    if (sharedLimited) return sharedLimited;
   }
 
   try {
@@ -38,7 +61,7 @@ async function loadBattleLogs(request: Request, shouldSave: boolean, locallyLimi
       storageStatus = freshness.status === "stale" ? "skipped-stale" : "saved";
       if (freshness.status !== "stale") {
         try {
-          await saveBattleLogs(cleanTag, items);
+          await saveSnapshot(cleanTag, data, items);
         } catch (error) {
           storageStatus = "unavailable";
           console.warn(JSON.stringify({
@@ -66,16 +89,5 @@ export const POST = withApiMonitoring("api.player.matches.save", async (request)
   const rejected = rejectCrossSiteMutation(request);
   if (rejected) return rejected;
 
-  // Reject bursts locally before spending a database round-trip on the shared limit.
-  const localLimited = rejectRateLimitedRequest(request, "player-matches-save", {
-    limit: 15, windowMs: 60_000,
-  });
-  if (localLimited) return localLimited;
-
-  // In addition to the inexpensive local guard above, protect database writes
-  // across concurrent serverless instances.
-  const sharedLimited = await rejectSharedPublicRateLimit(request, "public-matches-save", 15);
-  if (sharedLimited) return sharedLimited;
-
-  return loadBattleLogs(request, true, true);
+  return loadBattleLogs(request, true);
 });

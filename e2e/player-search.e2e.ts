@@ -278,7 +278,7 @@ test("player summaries wait for persistence without delaying the profile", async
     await route.fulfill({ json: { items: [], storageStatus: "saved" } });
   });
   page.on("request", (request) => {
-    if (/\/api\/player\/(db-stats|history)\?tag=/.test(request.url())) {
+    if (/\/api\/player\/summary\?tag=/.test(request.url())) {
       summaryRequests += 1;
       if (!saved) readBeforeSave = true;
     }
@@ -292,7 +292,7 @@ test("player summaries wait for persistence without delaying the profile", async
   } finally {
     finishSave();
   }
-  await expect.poll(() => summaryRequests).toBe(2);
+  await expect.poll(() => summaryRequests).toBe(1);
   expect(readBeforeSave).toBe(false);
 });
 
@@ -513,10 +513,10 @@ test("owned-skin lookup falls back to the recent browser cache after a refresh f
 });
 
 test("history tab renders tracked activity and explains the 90-day window", async ({ page }) => {
-  await page.unroute(/\/api\/player\/history\?tag=/);
-  await page.route(/\/api\/player\/history\?tag=/, async (route) => {
+  await page.unroute(/\/api\/player\/summary\?tag=/);
+  await page.route(/\/api\/player\/summary\?tag=/, async (route) => {
     await route.fulfill({
-      json: {
+      json: { stats: { totalGames: 0, brawlers: [] }, history: {
         totalTrackedGames: 37,
         trackedDays: 2,
         totalTrophyDelta: 24,
@@ -544,7 +544,7 @@ test("history tab renders tracked activity and explains the 90-day window", asyn
         topMaps: [
           { name: "Hard Rock Mine", plays: 15, wins: 9, winRate: 60, trophyDelta: 10 },
         ],
-      },
+      } },
     });
   });
 
@@ -567,7 +567,7 @@ test("history tab renders tracked activity and explains the 90-day window", asyn
 
 test("stale lookup and persistence failure remain visible alongside a later stats failure", async ({ page }) => {
   await mockPlayerApis(page, { stale: true, storageUnavailable: true });
-  await page.route(/\/api\/player\/history\?tag=/, (route) => route.fulfill({ status: 503, json: { error: "offline" } }));
+  await page.route(/\/api\/player\/summary\?tag=/, (route) => route.fulfill({ status: 503, json: { error: "offline" } }));
   await page.goto("/");
   await page.getByRole("textbox", { name: "플레이어 태그" }).fill(tag);
   await page.getByRole("button", { name: "검색" }).click();
@@ -602,20 +602,16 @@ async function mockPlayerApis(page: Page, options: { stale?: boolean; storageUna
     await route.fulfill({ json: { items: [], storageStatus: options.storageUnavailable ? "unavailable" : "saved" } });
   });
 
-  await page.route(/\/api\/player\/db-stats\?tag=/, async (route) => {
-    await route.fulfill({ json: { totalGames: 0, brawlers: [] } });
-  });
-
-  await page.route(/\/api\/player\/history\?tag=/, async (route) => {
+  await page.route(/\/api\/player\/summary\?tag=/, async (route) => {
     await route.fulfill({
-      json: {
+      json: { stats: { totalGames: 0, brawlers: [] }, history: {
         totalTrackedGames: 0,
         trackedDays: 0,
         totalTrophyDelta: 0,
         daily: [],
         topModes: [],
         topMaps: [],
-      },
+      } },
     });
   });
 

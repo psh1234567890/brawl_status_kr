@@ -7,13 +7,9 @@ import { Suspense, useEffect, useEffectEvent, useMemo, useRef, useState, useSync
 import { sendUsageEvent } from "../utils/clientUsage";
 import { parsePublicProfiles, publicProfileSnapshot, rememberPublicProfile, subscribePublicProfiles, type CachedPublicProfile } from "../utils/publicProfileCache";
 import { profileReturnMessages } from "../i18n/profileReturnMessages";
-import BattleLogList from "../components/BattleLogList";
-import BrawlerList from "../components/BrawlerList";
 import MyTagSearchButton from "../components/account/MyTagSearchButton";
 import StatSymbol from "../components/StatSymbol";
-import PlayerHistoryPanel from "../components/PlayerHistoryPanel";
 import PlayerProfile from "../components/PlayerProfile";
-import PlayerProgressionPanel from "../components/PlayerProgressionPanel";
 import { usePlayerSearch } from "../hooks/usePlayerSearch";
 import { localizedHref, numberLocales, type Locale } from "../i18n/config";
 import {
@@ -37,12 +33,16 @@ import {
   calculateRecentBattleSummary,
   estimatePlayTime,
 } from "../utils/brawlHelpers";
-import { translateModeName } from "../utils/brawlTranslations";
+import { translateCatalogMode, type CatalogNames } from "../utils/catalogNameLookup";
 import { isValidPlayerTag, normalizePlayerTag } from "../utils/playerTag";
 import { pushBrowserSearch } from "../utils/urlState";
 
 const BattleDetailsModal = dynamic(() => import("../components/BattleDetailsModal"));
 const BrawlerDetailsModal = dynamic(() => import("../components/BrawlerDetailsModal"));
+const BattleLogList = dynamic(() => import("../components/BattleLogList"));
+const BrawlerList = dynamic(() => import("../components/BrawlerList"));
+const PlayerHistoryPanel = dynamic(() => import("../components/PlayerHistoryPanel"));
+const PlayerProgressionPanel = dynamic(() => import("../components/PlayerProgressionPanel"));
 
 import BrandHeader from "./brand/BrandHeader";
 import BrandFooter from "./brand/BrandFooter";
@@ -66,7 +66,7 @@ function HomeSearchNavigation({ onTagChange }: { onTagChange: (tag: string) => v
   return null;
 }
 
-export default function Home({ locale = "ko" }: { locale?: Locale }) {
+export default function Home({ locale, catalog }: { locale: Locale; catalog: CatalogNames }) {
   const copy = getMessages(locale);
   const brand = getBrandMessages(locale);
   const actionCopy = profileHubMessages[locale];
@@ -135,12 +135,16 @@ export default function Home({ locale = "ko" }: { locale?: Locale }) {
   }
 
   function syncSearchFromUrl(fromUrl: string) {
-    const nextTag = isValidPlayerTag(fromUrl) ? normalizePlayerTag(fromUrl) : "";
+    const nextTag = normalizePlayerTag(fromUrl);
     if (activeTag.current === nextTag) return;
     activeTag.current = nextTag;
     resetResultPanels();
-    if (nextTag) void search.handleSearch(nextTag);
-    else search.resetSearch();
+    if (!isValidPlayerTag(nextTag)) {
+      search.resetSearch();
+      if (nextTag) void search.handleSearch(nextTag);
+      return;
+    }
+    void search.handleSearch(nextTag);
   }
 
   function runSearch(targetTag?: string) {
@@ -193,7 +197,7 @@ export default function Home({ locale = "ko" }: { locale?: Locale }) {
           </div>
           {!search.playerData && <div className={brandStyles.heroArt} aria-hidden="true"><span className={brandStyles.heroDisc} /><BrandCharacter id={16000005} className={brandStyles.heroSpike} eager /><BrandCharacter id={16000023} className={brandStyles.heroLeon} eager /><span className={brandStyles.heroLabel}>LET’S<br />BRAWL!</span></div>}
         </section>
-        {!search.playerData && <><HomeCurrentMaps locale={locale} /><HomeFeatureNav locale={locale} /></>}
+        {!search.playerData && <><HomeCurrentMaps locale={locale} catalog={catalog} /><HomeFeatureNav locale={locale} /></>}
         {(search.favoriteSearches.length > 0 || search.recentSearches.length > 0) && <div className={`${brandStyles.savedSearches} ${search.playerData ? brandStyles.hideSavedOnMobile : ""}`}>
           <SearchChipGroup label={copy.home.favorites} tags={search.favoriteSearches} profiles={savedProfiles} onSearch={runSearch} locale={locale} strong />
           <SearchChipGroup label={copy.home.recentSearches} tags={search.recentSearches} profiles={savedProfiles} onSearch={runSearch} locale={locale} />
@@ -289,6 +293,7 @@ export default function Home({ locale = "ko" }: { locale?: Locale }) {
                 <>
                   <OverviewPanel
                     locale={locale}
+                    catalog={catalog}
                     summary={summary}
                     history={search.playerHistory}
                     brawlerCount={search.playerData.brawlers.length}
@@ -335,12 +340,12 @@ export default function Home({ locale = "ko" }: { locale?: Locale }) {
 
             <aside className="hidden flex-col gap-4 lg:flex">
               <SideSummary title={copy.home.recentWinRate} value={`${summary.winRate}%`} detail={formatWinLossDraw(locale, summary.wins, summary.defeats, summary.draws)} />
-              <SideSummary title={copy.home.bestMode} value={translateModeName(summary.bestMode, locale)} detail={summary.maxModeWins > 0 ? formatWins(locale, summary.maxModeWins) : copy.home.battleDataShort} />
+              <SideSummary title={copy.home.bestMode} value={translateCatalogMode(summary.bestMode, locale, catalog)} detail={summary.maxModeWins > 0 ? formatWins(locale, summary.maxModeWins) : copy.home.battleDataShort} />
               <SideSummary title={copy.home.ownedBrawlers} value={formatItems(locale, search.playerData.brawlers.length)} detail={copy.home.brawlerTabDetail} />
               <SideSummary title={copy.home.storedBattles} value={formatBattles(locale, search.playerHistory?.totalTrackedGames ?? 0)} detail={copy.home.friendlyExcluded} />
             </aside>
             </div>
-            <HomeCurrentMaps locale={locale} />
+            <HomeCurrentMaps locale={locale} catalog={catalog} />
             <HomeFeatureNav locale={locale} />
           </section>
         ) : (
@@ -429,12 +434,14 @@ function SearchChipGroup({
 
 function OverviewPanel({
   locale,
+  catalog,
   summary,
   history,
   brawlerCount,
   onOpenPanel,
 }: {
   locale: Locale;
+  catalog: CatalogNames;
   summary: RecentBattleSummary;
   history: PlayerHistoryResponse | null;
   brawlerCount: number;
@@ -461,7 +468,7 @@ function OverviewPanel({
         />
         <OverviewMetric
           label={copy.home.bestMode}
-          value={translateModeName(summary.bestMode, locale)}
+          value={translateCatalogMode(summary.bestMode, locale, catalog)}
           detail={summary.maxModeWins > 0 ? formatWins(locale, summary.maxModeWins) : copy.home.dataShort}
           onClick={() => onOpenPanel("matches")}
         />

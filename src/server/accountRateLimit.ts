@@ -52,10 +52,38 @@ export const ACCOUNT_USER_RATE_LIMIT_SCOPES = [
   "community-image-delete-user-hour",
 ] as const;
 
+const incrementRateLimit = `INSERT INTO public.account_rate_limits
+  (scope, subject_hash, window_start, request_count, expires_at)
+  VALUES ($1, $2, $3, 1, $4)
+  ON CONFLICT (scope, subject_hash, window_start) DO UPDATE SET
+    request_count = public.account_rate_limits.request_count + 1,
+    expires_at = GREATEST(public.account_rate_limits.expires_at, EXCLUDED.expires_at)
+  RETURNING request_count`;
+
+async function consumeRule(rule: AccountRateLimitRule, executor: Pick<typeof db.$client, "query">) {
+  if (
+    !/^[a-z0-9:_-]{1,64}$/i.test(rule.scope) ||
+    !Number.isSafeInteger(rule.windowSeconds) || rule.windowSeconds < 1 ||
+    !Number.isSafeInteger(rule.maxRequests) || rule.maxRequests < 1
+  ) {
+    throw new Error("Invalid account rate limit rule.");
+  }
+  const windowMs = rule.windowSeconds * 1_000;
+  const now = Date.now();
+  const windowStart = new Date(Math.floor(now / windowMs) * windowMs);
+  const windowEnd = windowStart.getTime() + windowMs;
+  const expiresAt = new Date(windowEnd + 60 * 60_000);
+  const result = await executor.query<{ request_count: number }>(incrementRateLimit,
+    [rule.scope, hashAccountRateLimitSubject(rule.scope, rule.subject), windowStart, expiresAt]);
+  const allowed = !(Number(result.rows[0]?.request_count) > rule.maxRequests);
+  return { allowed, retryAfter: allowed ? 1 : Math.max(1, Math.ceil((windowEnd - now) / 1_000)) };
+}
+
 export async function consumeAccountRateLimits(
   rules: readonly AccountRateLimitRule[],
 ): Promise<AccountRateLimitDecision> {
   if (rules.length === 0) return { allowed: true, retryAfter: 0 };
+  if (rules.length === 1) return consumeRule(rules[0], db.$client);
 
   const client = await db.$client.connect();
   let allowed = true;
@@ -64,32 +92,9 @@ export async function consumeAccountRateLimits(
   try {
     await client.query("BEGIN");
     for (const rule of rules) {
-      if (
-        !/^[a-z0-9:_-]{1,64}$/i.test(rule.scope) ||
-        !Number.isSafeInteger(rule.windowSeconds) ||
-        rule.windowSeconds < 1 ||
-        !Number.isSafeInteger(rule.maxRequests) ||
-        rule.maxRequests < 1
-      ) {
-        throw new Error("Invalid account rate limit rule.");
-      }
-
-      const windowMs = rule.windowSeconds * 1_000;
-      const now = Date.now();
-      const windowStart = new Date(Math.floor(now / windowMs) * windowMs);
-      const expiresAt = new Date(windowStart.getTime() + windowMs + 60 * 60 * 1_000);
-      const result = await client.query<{ request_count: number }>(
-        "INSERT INTO public.account_rate_limits (scope, subject_hash, window_start, request_count, expires_at) VALUES ($1, $2, $3, 1, $4) ON CONFLICT (scope, subject_hash, window_start) DO UPDATE SET request_count = public.account_rate_limits.request_count + 1, expires_at = GREATEST(public.account_rate_limits.expires_at, EXCLUDED.expires_at) RETURNING request_count",
-        [rule.scope, hashAccountRateLimitSubject(rule.scope, rule.subject), windowStart, expiresAt],
-      );
-      const count = Number(result.rows[0]?.request_count);
-      if (count > rule.maxRequests) {
-        allowed = false;
-        retryAfter = Math.max(
-          retryAfter,
-          Math.ceil((windowStart.getTime() + windowMs - now) / 1_000),
-        );
-      }
+      const decision = await consumeRule(rule, client);
+      allowed &&= decision.allowed;
+      retryAfter = Math.max(retryAfter, decision.retryAfter);
     }
     await client.query("COMMIT");
     return { allowed, retryAfter: Math.max(1, retryAfter) };

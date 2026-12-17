@@ -15,8 +15,7 @@ test("skin provider error keeps equipped baseline but labels the partial coverag
     },
   }));
   await page.route(/\/api\/player\/matches\?tag=/, route => route.fulfill({ json: { items: [], storageStatus: "saved" } }));
-  await page.route(/\/api\/player\/db-stats\?tag=/, route => route.fulfill({ json: { totalGames: 0, brawlers: [] } }));
-  await page.route(/\/api\/player\/history\?tag=/, route => route.fulfill({ json: { totalTrackedGames: 0, daily: [], topModes: [], topMaps: [] } }));
+  await page.route(/\/api\/player\/summary\?tag=/, route => route.fulfill({ json: { stats: { totalGames: 0, brawlers: [] }, history: { totalTrackedGames: 0, trackedDays: 0, totalTrophyDelta: 0, daily: [], topModes: [], topMaps: [] } } }));
   await page.route(/\/api\/player\/skins\?tag=/, route => route.fulfill({ status: 502, json: { error: "provider unavailable" } }));
 
   await page.goto("/");

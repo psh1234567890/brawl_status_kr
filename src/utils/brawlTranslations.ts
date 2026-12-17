@@ -1,30 +1,25 @@
-import { brawlerDict, mapDict, modeDict } from "../constants/brawl";
+import { brawlerDict } from "../constants/brawl";
 import {
   generatedAbilityDictById,
   generatedAbilityDictByName,
   generatedBrawlerDescriptionDict,
   generatedGearNameById,
   generatedModeDescriptionDict,
-  generatedModeDisplayDict,
   generatedSkinNameById,
 } from "../constants/generatedBrawlTranslations";
-import {
-  generatedEnglishModeDisplayDict,
-  generatedJapaneseBrawlerDict,
-  generatedJapaneseMapDict,
-  generatedJapaneseModeDisplayDict,
-} from "../constants/generatedBrawlJapaneseTranslations";
+import { generatedJapaneseBrawlerDict } from "../constants/generatedBrawlJapaneseTranslations";
 import {
   generatedAdditionalAbilityByIdDicts,
   generatedAdditionalBrawlerDicts,
   generatedAdditionalBrawlerDescriptionDicts,
   generatedAdditionalGearByIdDicts,
-  generatedAdditionalMapDicts,
-  generatedAdditionalModeDicts,
   generatedAdditionalModeDescriptionDicts,
   generatedAdditionalSkinByIdDicts,
 } from "../constants/generatedBrawlAdditionalTranslations";
 import { numberLocales, type Locale } from "../i18n/config";
+
+import { cleanName, lookupByName, formatEnglishDisplayName, formatLocalizedDisplayName } from "./translationLookup";
+export { translateMapName, translateModeName } from "./catalogNames";
 
 const abilityNameFallbackDict: Record<string, string> = {
   "A STARR IS BORN": "스타 탄생",
@@ -202,67 +197,10 @@ const brawlerDescriptionFallbackDict: Record<string, string> = {
     "버즈 라이트이어가 스타 파크에 도착했습니다! 선물 가게에 우연히 배송되며 여정을 시작한 버즈는 세 가지 브롤링 모드로 브롤러들에게 강한 인상을 남기고 있습니다!",
 };
 
-const modeNameFallbackDict: Record<string, string> = {
-  "5V5 BRAWL BALL": "5대5 브롤 볼",
-  "5V5 GEM GRAB": "5대5 젬 그랩",
-  "5V5 KNOCKOUT": "5대5 녹아웃",
-  "5V5 WIPEOUT": "5대5 와이프아웃",
-  BOUNTY: "바운티",
-  "BRAWL BALL": "브롤 볼",
-  DUELS: "듀얼",
-  "DUO SHOWDOWN": "듀오 쇼다운",
-  FRIENDLY: "친선",
-  "FRIENDLY BATTLE": "친선 경기",
-  "GEM GRAB": "젬 그랩",
-  HEIST: "하이스트",
-  "HOT ZONE": "핫 존",
-  KNOCKOUT: "녹아웃",
-  "SOLO SHOWDOWN": "솔로 쇼다운",
-  "TRIO SHOWDOWN": "트리오 쇼다운",
-  WIPEOUT: "와이프아웃",
-};
-
 const skinNameFallbackDict: Record<string, string> = {
   InsectManBrawlentineChroma1: "곤충맨 브롤렌타인 크로마 1",
   InsectManBrawlentineChroma2: "곤충맨 브롤렌타인 크로마 2",
 };
-
-function cleanName(name: string | null | undefined) {
-  return name?.trim() ?? "";
-}
-
-function lookupByName(record: Record<string, string>, name: string | null | undefined) {
-  const clean = cleanName(name);
-  if (!clean) {
-    return undefined;
-  }
-
-  return record[clean] ?? record[clean.toUpperCase()];
-}
-
-const normalizedMapLookups = new WeakMap<Record<string, string>, Map<string, string | null>>();
-
-function normalizeMapKey(name: string) {
-  return name.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-}
-
-function lookupMapName(record: Record<string, string>, name: string) {
-  const exact = lookupByName(record, name);
-  if (exact) return exact;
-
-  let lookup = normalizedMapLookups.get(record);
-  if (!lookup) {
-    lookup = new Map();
-    for (const [key, value] of Object.entries(record)) {
-      const normalized = normalizeMapKey(key);
-      if (!normalized) continue;
-      const previous = lookup.get(normalized);
-      lookup.set(normalized, previous === undefined || previous === value ? value : null);
-    }
-    normalizedMapLookups.set(record, lookup);
-  }
-  return lookup.get(normalizeMapKey(name)) ?? undefined;
-}
 
 export function translateBrawlerName(
   name: string | null | undefined,
@@ -281,73 +219,6 @@ export function translateBrawlerName(
     );
   }
   return lookupByName(brawlerDict, clean) ?? lookupByName(brawlerNameFallbackDict, clean) ?? clean;
-}
-
-export function translateMapName(
-  name: string | null | undefined,
-  locale: Locale = "ko",
-) {
-  const clean = cleanName(name);
-  if (locale === "en") return clean;
-  if (locale === "ja") {
-    return lookupMapName(generatedJapaneseMapDict, clean) ?? clean;
-  }
-  const localizedMaps = generatedAdditionalMapDicts[locale];
-  if (localizedMaps) return lookupMapName(localizedMaps, clean) ?? clean;
-  return lookupMapName(mapDict, clean) ?? clean;
-}
-
-export function translateModeName(
-  name: string | null | undefined,
-  locale: Locale = "ko",
-) {
-  const clean = cleanName(name);
-  if (locale === "en") {
-    return formatEnglishDisplayName(
-      lookupByName(generatedEnglishModeDisplayDict, clean) ?? clean,
-    );
-  }
-  if (locale === "ja") {
-    return lookupByName(generatedJapaneseModeDisplayDict, clean) ?? clean;
-  }
-  const localizedModes = generatedAdditionalModeDicts[locale];
-  if (localizedModes) {
-    return formatLocalizedDisplayName(
-      lookupByName(localizedModes, clean) ?? clean,
-      locale,
-    );
-  }
-  return (
-    lookupByName(modeDict, clean) ??
-    lookupByName(generatedModeDisplayDict, clean) ??
-    lookupByName(modeNameFallbackDict, clean) ??
-    clean
-  );
-}
-
-function formatEnglishDisplayName(value: string) {
-  if (!value || value !== value.toUpperCase()) return value;
-  if (value === "8-BIT") return value;
-  return value
-    .toLowerCase()
-    .replace(/(^|[\s-])([a-z])/g, (_, prefix: string, letter: string) =>
-      `${prefix}${letter.toUpperCase()}`,
-    )
-    .replace(/\b5v5\b/gi, "5v5")
-    .replace(/\b3v3\b/gi, "3v3");
-}
-
-function formatLocalizedDisplayName(value: string, locale: Locale) {
-  if (!value || value !== value.toLocaleUpperCase(numberLocales[locale])) return value;
-  if (value === "8-BIT") return value;
-  const localeName = numberLocales[locale];
-  return value
-    .toLocaleLowerCase(localeName)
-    .replace(/(^|[\s-])(\p{L})/gu, (_, prefix: string, letter: string) =>
-      `${prefix}${letter.toLocaleUpperCase(localeName)}`,
-    )
-    .replace(/\b5v5\b/giu, "5v5")
-    .replace(/\b3v3\b/giu, "3v3");
 }
 
 function formatLocalizedGearName(value: string, locale: Locale) {

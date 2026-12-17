@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Home from "../../components/HomePage";
+import { getCatalogNames } from "../../utils/catalogNames";
 import {
   isLocalizedLocale,
   localeAlternates,
@@ -38,5 +39,5 @@ export async function generateMetadata({ params }: PageProps<"/[lang]">): Promis
 export default async function LocalizedHomePage({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
   if (!isLocalizedLocale(lang)) notFound();
-  return <Home locale={lang} />;
+  return <Home locale={lang} catalog={getCatalogNames(lang)} />;
 }

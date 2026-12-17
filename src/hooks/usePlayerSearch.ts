@@ -6,6 +6,7 @@ import type {
   PlayerData,
   PlayerDbStats,
   PlayerHistoryResponse,
+  PlayerSearchSummary,
   PlayerSkinInventoryResponse,
   PlayerSkinInventoryStatus,
 } from "../types/brawl";
@@ -21,6 +22,19 @@ import {
 } from "../utils/playerSkinCache";
 import type { Locale } from "../i18n/config";
 import { getComponentMessages } from "../i18n/componentMessages";
+
+const invalidPlayerTagMessage: Record<Locale, string> = {
+  ko: "플레이어 태그 형식을 확인해 주세요.",
+  en: "Check the player tag format.",
+  ja: "プレイヤータグの形式を確認してください。",
+  "pt-br": "Confira o formato da tag do jogador.",
+  es: "Comprueba el formato de la etiqueta de jugador.",
+  tr: "Oyuncu etiketi biçimini kontrol et.",
+  de: "Prüfe das Format des Spieler-Tags.",
+  fr: "Vérifiez le format du tag joueur.",
+  it: "Controlla il formato del tag giocatore.",
+  ru: "Проверьте формат тега игрока.",
+};
 
 const RECENT_TAGS_KEY = "recentTags";
 const FAVORITE_TAGS_KEY = "favoriteTags";
@@ -170,6 +184,10 @@ export function usePlayerSearch(locale: Locale = "ko") {
         setError(copy.enterTag);
         return;
       }
+      if (!isValidPlayerTag(targetTag)) {
+        setError(invalidPlayerTagMessage[locale]);
+        return;
+      }
 
       activeRequest.current?.abort();
       skinRequest.current?.abort();
@@ -241,22 +259,17 @@ export function usePlayerSearch(locale: Locale = "ko") {
           } else if (!isAbortError(result.reason)) {
             addNotice(copy.battleNotice);
           }
-          void fetchJson<PlayerDbStats>(
-            `/api/player/db-stats?tag=${safeTag}`,
+          void fetchJson<PlayerSearchSummary>(
+            `/api/player/summary?tag=${safeTag}`,
             { signal: controller.signal },
             copy.dataLoad,
             locale === "ko",
           ).then(
-            (stats) => { if (isCurrent()) setDbStats(stats); },
-            (reason) => { if (isCurrent() && !isAbortError(reason)) addNotice(copy.statsNotice); },
-          );
-          void fetchJson<PlayerHistoryResponse>(
-            `/api/player/history?tag=${safeTag}`,
-            { signal: controller.signal },
-            copy.dataLoad,
-            locale === "ko",
-          ).then(
-            (history) => { if (isCurrent()) setPlayerHistory(history); },
+            ({ stats, history }) => {
+              if (!isCurrent()) return;
+              setDbStats(stats);
+              setPlayerHistory(history);
+            },
             (reason) => { if (isCurrent() && !isAbortError(reason)) addNotice(copy.statsNotice); },
           ).finally(() => {
             if (isCurrent()) setHistoryLoading(false);

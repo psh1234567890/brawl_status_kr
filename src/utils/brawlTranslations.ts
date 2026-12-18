@@ -198,8 +198,8 @@ const brawlerDescriptionFallbackDict: Record<string, string> = {
 };
 
 const skinNameFallbackDict: Record<string, string> = {
-  InsectManBrawlentineChroma1: "곤충맨 브롤렌타인 크로마 1",
-  InsectManBrawlentineChroma2: "곤충맨 브롤렌타인 크로마 2",
+  InsectManBrawlentineChroma1: generatedSkinNameById["29001458"],
+  InsectManBrawlentineChroma2: generatedSkinNameById["29001459"],
 };
 
 export function translateBrawlerName(

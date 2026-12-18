@@ -97,11 +97,6 @@ const brawlerDescriptionDict = {};
 const brawlerImageIdByName = {};
 const skinNameById = {};
 
-const manualSkinNameById = {
-  "29001458": "곤충맨 브롤렌타인 크로마 1",
-  "29001459": "곤충맨 브롤렌타인 크로마 2",
-};
-
 for (const mode of Object.values(modeVariations)) {
   const englishName = getTranslation(englishTexts, mode.TID, "EN");
   const koreanName = getTranslation(koreanTexts, mode.TID, "KR");
@@ -130,6 +125,10 @@ for (const mode of Object.values(modeVariations)) {
   }
   modeByVariation[mode.Name] = koreanName;
 }
+
+// The public battle and rotation APIs use the lower-camel-case short name.
+addTranslationAlias(modeDisplayDict, "hotZone2v2", modeDisplayDict.HotZone2v2);
+addTranslationAlias(modeDescriptionDict, "hotZone2v2", modeDescriptionDict.HotZone2v2);
 
 for (const location of Object.values(locations)) {
   const englishName = getTranslation(englishTexts, location.TID, "EN");
@@ -224,7 +223,6 @@ for (const skin of Object.values(skins)) {
     getTranslation(koreanTexts, character.TID, "KR") ?? brawlerName;
   const isDefault = character.DefaultSkin === skin.Name;
   const skinName =
-    manualSkinNameById[String(skin.id)] ??
     getTranslation(koreanTexts, skin.TID, "KR") ??
     getTranslation(englishTexts, skin.TID, "EN") ??
     (isDefault ? `${brawlerNameKo} 기본 스킨` : skin.Name);

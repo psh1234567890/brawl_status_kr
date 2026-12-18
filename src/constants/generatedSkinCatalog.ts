@@ -13538,7 +13538,7 @@ export const generatedSkinCatalog: GeneratedSkinCatalogItem[] = [
   },
   {
     "id": 29001458,
-    "name": "곤충맨 브롤렌타인 크로마 1",
+    "name": "브롤렌타인 아도니스 안젤로",
     "brawlerId": 16000079,
     "brawlerName": "ANGELO",
     "brawlerNameKo": "안젤로",
@@ -13551,7 +13551,7 @@ export const generatedSkinCatalog: GeneratedSkinCatalogItem[] = [
   },
   {
     "id": 29001459,
-    "name": "곤충맨 브롤렌타인 크로마 2",
+    "name": "브롤렌타인 매력만점 안젤로",
     "brawlerId": 16000079,
     "brawlerName": "ANGELO",
     "brawlerNameKo": "안젤로",

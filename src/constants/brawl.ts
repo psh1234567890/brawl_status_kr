@@ -101,13 +101,11 @@ export const mapDict: Record<string, string> =
     // 녹아웃 (Knockout)
     "Goldarm Gulch": "골드암 골짜기",
     "Flaring Phoenix": "불타는 불사조",
-    "Belle's Rock": "벨의 바위",
     "Out in the Open": "탁 트인 공간",
     "New Perspective": "새로운 시각",
     "Deep End": "깊은 곳",
     "X Marks the Spot": "X 표시",
     "Healthy Middle Ground": "건강한 타협점",
-    "Belles Rock": "벨의 바위",
     "Four Levels": "네 개의 레벨",
     "Flowing Springs": "흐르는 샘",
     "Waters of Doom": "파멸의 물",

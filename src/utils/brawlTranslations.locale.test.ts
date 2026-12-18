@@ -47,7 +47,7 @@ describe("localized Brawl game names", () => {
     expect(translateMapName("Ring Of Fire", "it")).toBe("Ring di fuoco");
     expect(translateMapName("Ring Of Fire", "ru")).toBe("Огненное кольцо");
     expect(translateMapName("Dont Turn Around", "ko")).toBe("돌아보지 마");
-    expect(translateMapName("Belles Rock", "ko")).toBe("벨의 바위");
+    expect(translateMapName("Belles Rock", "ko")).toBe("벨스 락");
   });
 
   it("uses official descriptions, abilities, and skins for catalog pages", () => {

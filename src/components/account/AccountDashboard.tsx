@@ -128,7 +128,7 @@ export default function AccountDashboard({ locale, accountId, revision, nickname
             <div className="mt-4 flex min-w-0 items-center gap-3">
               {active.player.iconId ? <BrawlImage src={getPlayerIconUrl(active.player.iconId)} alt="" width={56} height={56} className="h-14 w-14 shrink-0 rounded-lg object-cover" fallbackText="P" />
                 : <span aria-hidden className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-slate-100 font-black">P</span>}
-              <p className="min-w-0 truncate text-lg font-black">{active.player.name}</p>
+              <p className="min-w-0 text-lg font-black [overflow-wrap:anywhere]">{active.player.name}</p>
             </div>
             <dl className="mt-4 grid grid-cols-2 gap-2">
               {([

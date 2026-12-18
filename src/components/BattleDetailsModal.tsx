@@ -64,11 +64,11 @@ export default function BattleDetailsModal({
                 {battle.battle.duration ? formatSecondsDuration(locale, battle.battle.duration) : copy.noTime}
               </span>
             </div>
-            <h2 id="battle-dialog-title" className="flex min-w-0 items-center gap-2 text-2xl font-black text-slate-950 sm:text-3xl">
+            <h2 id="battle-dialog-title" className="flex min-w-0 items-start gap-2 text-2xl font-black text-slate-950 sm:text-3xl">
               <GameModeIcon mode={battle.event.mode} size={32} />
-              <span className="min-w-0 truncate">{translateModeName(battle.event.mode, locale) || copy.friendly}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{translateModeName(battle.event.mode, locale) || copy.friendly}</span>
             </h2>
-            <p className="mt-1 truncate text-sm font-bold text-slate-500">
+            <p className="mt-1 text-sm font-bold text-slate-500 [overflow-wrap:anywhere]">
               {translateMapName(battle.event.map, locale) || copy.friendlyBattle}
             </p>
           </div>
@@ -181,7 +181,7 @@ function PlayerCard({
       onClick={() => onSelectPlayer(player.tag)}
       className="min-w-0 rounded-lg border border-slate-200 bg-white p-2 text-left transition-colors hover:border-blue-300 hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-100"
     >
-      <div className="flex items-center gap-2">
+      <div className="flex flex-col items-start gap-2">
         <BrawlImage
           src={`https://cdn.brawlify.com/brawlers/borders/${brawler.id ?? 0}.png`}
           alt={displayName || copy.unknown}
@@ -190,13 +190,9 @@ function PlayerCard({
           fallbackText={displayName.slice(0, 1) || "?"}
           className="h-12 w-12 shrink-0 rounded-lg bg-slate-50 object-cover"
         />
-        <div className="min-w-0">
-          <div className="flex items-center gap-1">
-            <span className="truncate text-sm font-black text-slate-950">
-              {player.name ?? player.tag}
-            </span>
-          </div>
-          <p className="truncate text-xs font-bold text-slate-500">{displayName}</p>
+        <div className="w-full min-w-0 [overflow-wrap:anywhere]">
+          <p className="text-sm font-black text-slate-950">{player.name ?? player.tag}</p>
+          <p className="text-xs font-bold text-slate-500">{displayName}</p>
         </div>
       </div>
       <div className="mt-2 flex items-center justify-between gap-2">

@@ -228,7 +228,7 @@ function ProfileCard({ result, tag, side, locale, copy }: {
         alt="" width={56} height={56} className="h-12 w-12 shrink-0 rounded-lg border object-cover"/> :
         <div aria-hidden="true" className="flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 font-black">{side}</div>}
       <div className="min-w-0">
-        <h3 className="truncate text-base font-black sm:text-lg">{result.player.name}</h3>
+        <h3 className="text-base font-black [overflow-wrap:anywhere] sm:text-lg">{result.player.name}</h3>
         <p className="truncate text-xs font-bold text-slate-500">{result.player.tag || "#" + tag}</p>
         <p className="mt-1 inline-flex items-center gap-1 text-sm font-black text-blue-800">
           <StatSymbol kind="trophy" size={16}/>

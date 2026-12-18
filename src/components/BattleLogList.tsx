@@ -156,9 +156,9 @@ export default function BattleLogList({
                     <BattleTypeBadge friendly={isFriendly} ranked={isRanked} locale={locale} />
                     <span className="text-xs font-bold text-slate-400">{formatBattleTime(match.battleTime, locale)}</span>
                   </span>
-                  <span className="flex min-w-0 items-center gap-2 text-base font-black text-slate-950">
+                  <span className="flex min-w-0 items-start gap-2 text-base font-black text-slate-950">
                     <GameModeIcon mode={match.event.mode} />
-                    <span className="min-w-0 truncate">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
                       {translateModeName(match.event.mode, locale) || copy.friendly} · {translateMapName(match.event.map, locale) || copy.friendlyBattle}
                     </span>
                   </span>

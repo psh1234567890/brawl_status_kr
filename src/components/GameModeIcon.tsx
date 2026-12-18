@@ -1,4 +1,5 @@
 import BrawlImage from "./BrawlImage";
+import StatSymbol from "./StatSymbol";
 import { getGameModeIconUrl, getGameModeIconUrlById } from "../utils/gameModeIcons";
 
 /** Real game-mode artwork, only for names/IDs matched to the in-game catalog. */
@@ -19,7 +20,7 @@ export default function GameModeIcon({
         width={size}
         height={size}
         sizes={size + "px"}
-        fallbackText=""
+        fallbackContent={<StatSymbol kind="modes" size={size} className="text-slate-500" />}
         className="shrink-0 object-contain"
       />
     </span>

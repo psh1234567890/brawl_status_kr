@@ -66,15 +66,15 @@ export default function PlayerProfile({
             </span>
           )}
           <div className="min-w-0">
-            <h1 className="truncate text-2xl font-black tracking-normal text-slate-950 sm:text-3xl" style={{ color: `color-mix(in srgb, ${nameColor} 35%, #232238)` }}>
+            <h1 className="text-2xl font-black leading-snug tracking-normal text-slate-950 [overflow-wrap:anywhere] sm:text-3xl" style={{ color: `color-mix(in srgb, ${nameColor} 35%, #232238)` }}>
               {playerData.name}
             </h1>
             <p className="mt-0.5 break-all text-xs font-bold text-slate-500" title={hubCopy.tag}>
               {playerData.tag}
             </p>
-            <p className="mt-1 flex min-w-0 items-center gap-1 truncate text-sm font-bold text-slate-500">
-              {playerData.club ? <StatSymbol kind="shield" size={14} /> : null}
-              <span className="min-w-0 truncate">{playerData.club ? `${copy.club} ${playerData.club.name}` : copy.noClub}</span>
+            <p className="mt-1 flex min-w-0 items-start gap-1 text-sm font-bold text-slate-500">
+              {playerData.club ? <StatSymbol kind="shield" size={14} className="mt-0.5 shrink-0" /> : null}
+              <span className="min-w-0 [overflow-wrap:anywhere]">{playerData.club ? `${copy.club} ${playerData.club.name}` : copy.noClub}</span>
             </p>
           </div>
         </div>

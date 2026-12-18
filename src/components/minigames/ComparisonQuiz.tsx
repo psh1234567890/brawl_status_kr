@@ -8,7 +8,7 @@ import type { Locale } from "../../i18n/config";
 import { numberLocales } from "../../i18n/config";
 import { getMinigameMessages } from "../../i18n/minigameMessages";
 import { getBlockedCopy } from "../../i18n/minigames/blockedGameMessages";
-import { getComparisonMessages } from "../../i18n/minigames/comparisonMessages";
+import { formatComparisonValue, getComparisonMessages } from "../../i18n/minigames/comparisonMessages";
 import { buildComparisonDeck, COMPARISON_QUESTION_COUNT, type ComparisonEntry, type ComparisonQuestion } from "../../utils/minigames/comparisonQuiz";
 import { useRoundBest } from "./useRoundBest";
 import RoundProgress from "./RoundProgress";
@@ -70,10 +70,6 @@ export default function ComparisonQuiz({ kind, locale, entries }: { kind: Kind; 
     setEarlyEnd(false);
     setPhase("playing");
   }
-  function format(value: number): string {
-    return kind === "higher-lower" ? value.toLocaleString(numberLocales[locale])
-      : new Date(value * 86_400_000).toISOString().slice(0, 10);
-  }
   function choose(id: number) {
     if (phase !== "playing" || selected !== null || answeredRef.current || !question ||
       (id !== question.first.id && id !== question.second.id)) return;
@@ -83,7 +79,7 @@ export default function ComparisonQuiz({ kind, locale, entries }: { kind: Kind; 
     const answer = question.correctId === question.first.id ? question.first : question.second;
     setRecap(items => [...items, {
       prompt: kind === "higher-lower" ? labels.higher : labels.earlier,
-      answer: answer.displayName + " (" + format(answer.value) + ")",
+      answer: answer.displayName + " (" + formatComparisonValue(locale, kind, answer.value) + ")",
       wasCorrect: correct,
     }]);
   }
@@ -128,7 +124,7 @@ export default function ComparisonQuiz({ kind, locale, entries }: { kind: Kind; 
                   {item.imageUrl ? <BrawlImage src={item.imageUrl} width={94} height={94} sizes="94px" alt="" fallbackText={item.displayName.slice(0, 1)} className="h-20 w-20 rounded-lg object-contain sm:h-24 sm:w-24" /> :
                     <span aria-hidden className="flex h-20 w-20 items-center justify-center rounded-lg bg-blue-100 text-3xl font-black text-blue-800">{item.displayName.slice(0, 1)}</span>}
                   <strong className="break-words text-base text-slate-900">{item.displayName}</strong>
-                  {selected !== null ? <span className="text-sm font-black text-blue-800">{format(item.value)}{kind === "higher-lower" ? " HP" : ""}</span> : <span className="text-sm font-bold text-slate-500">?</span>}
+                  {selected !== null ? <span className="text-sm font-black text-blue-800">{formatComparisonValue(locale, kind, item.value)}</span> : <span className="text-sm font-bold text-slate-500">?</span>}
                 </button>
               ))}
             </div>

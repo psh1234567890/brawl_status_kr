@@ -115,6 +115,9 @@ export default function PlayerComparison({ locale = "ko", initialA = "", initial
   const a = left.state === "ready" ? summarizeComparedPlayer(left.player) : null;
   const b = right.state === "ready" ? summarizeComparedPlayer(right.player) : null;
   const fmt = (n: number) => Number.isFinite(n) ? n.toLocaleString(numberLocales[locale]) : "—";
+  const percent = new Intl.NumberFormat(numberLocales[locale], {
+    style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1,
+  });
   const fields = a && b ? [
     [copy.trophy, a.trophies, b.trophies],
     [copy.peak, a.highestTrophies, b.highestTrophies],
@@ -163,8 +166,8 @@ export default function PlayerComparison({ locale = "ko", initialA = "", initial
     {left.state === "idle" && right.state === "idle" ?
       <p className="py-5 text-center text-sm text-slate-500">{copy.intro}</p> :
       <div className="grid grid-cols-2 gap-2 sm:gap-4">
-        <ProfileCard result={left} tag={tagA} label="A" locale={locale} error={copy.failed} stale={copy.freshnessStale}/>
-        <ProfileCard result={right} tag={tagB} label="B" locale={locale} error={copy.failed} stale={copy.freshnessStale}/>
+        <ProfileCard result={left} tag={tagA} side="A" locale={locale} copy={copy}/>
+        <ProfileCard result={right} tag={tagB} side="B" locale={locale} copy={copy}/>
       </div>}
     {a && b ? <>
       <section aria-label={copy.stats} className="overflow-hidden border-y border-slate-200 bg-white py-5">
@@ -178,7 +181,7 @@ export default function PlayerComparison({ locale = "ko", initialA = "", initial
           {fields.map(([label, leftVal, rightVal]) => {
             const win = label === copy.coins ? null : higherValueSide(leftVal, rightVal);
             const display = (value: number | null) =>
-              value === null ? "—" : label === copy.power ? value.toFixed(1) + "%" : fmt(value);
+              value === null ? "—" : label === copy.power ? percent.format(value / 100) : fmt(value);
             return <div key={label} className="grid grid-cols-[minmax(0,1fr)_minmax(70px,0.9fr)_minmax(70px,0.9fr)] items-center gap-2 px-3 py-3 text-sm sm:grid-cols-3 sm:px-5">
               <span className="text-xs font-bold leading-5 text-slate-600 sm:text-sm">{label}</span>
               <strong className={"min-w-0 text-center tabular-nums " + (win === "a" ? "text-blue-700" : "text-slate-900")}>{display(leftVal)}</strong>
@@ -210,19 +213,20 @@ export default function PlayerComparison({ locale = "ko", initialA = "", initial
   </div>;
 }
 
-function ProfileCard({ result, tag, label, locale, error, stale }: {
-  result: Result; tag: string; label: string; locale: Locale; error: string; stale: string;
+function ProfileCard({ result, tag, side, locale, copy }: {
+  result: Result; tag: string; side: "A" | "B"; locale: Locale; copy: ReturnType<typeof getComparisonMessages>;
 }) {
-  return <section aria-label={"Player " + label} className={`min-w-0 rounded-xl border-t-4 p-3 sm:p-5 ${label === "A" ? "border-blue-600 bg-blue-50" : "border-rose-500 bg-rose-50"}`}>
-    <p className={`mb-3 text-xs font-bold ${label === "A" ? "text-blue-700" : "text-rose-700"}`}>PLAYER {label}</p>
-    {result.state === "loading" ? <div role="status" className="h-20 animate-pulse rounded-lg bg-slate-100"/> : null}
+  const label = copy.playerLabel.replace("{side}", side);
+  return <section aria-label={label} className={`min-w-0 rounded-xl border-t-4 p-3 sm:p-5 ${side === "A" ? "border-blue-600 bg-blue-50" : "border-rose-500 bg-rose-50"}`}>
+    <p className={`mb-3 text-xs font-bold ${side === "A" ? "text-blue-700" : "text-rose-700"}`}>{label}</p>
+    {result.state === "loading" ? <div role="status" className="h-20 animate-pulse rounded-lg bg-slate-100"><span className="sr-only">{copy.busy}</span></div> : null}
     {result.state === "error" ? <p role="alert" className="text-sm font-bold text-rose-700">
-      {error} {result.code ? "(" + result.code + ")" : ""}
+      {copy.failed} {result.code ? "(" + result.code + ")" : ""}
     </p> : null}
     {result.state === "ready" ? <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
       {result.player.icon?.id ? <BrawlImage src={getPlayerIconUrl(result.player.icon.id)}
         alt="" width={56} height={56} className="h-12 w-12 shrink-0 rounded-lg border object-cover"/> :
-        <div aria-hidden="true" className="flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 font-black">{label}</div>}
+        <div aria-hidden="true" className="flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 font-black">{side}</div>}
       <div className="min-w-0">
         <h3 className="truncate text-base font-black sm:text-lg">{result.player.name}</h3>
         <p className="truncate text-xs font-bold text-slate-500">{result.player.tag || "#" + tag}</p>
@@ -231,7 +235,7 @@ function ProfileCard({ result, tag, label, locale, error, stale }: {
           {result.player.trophies.toLocaleString(numberLocales[locale])}
         </p>
         {result.player.dataFreshness?.status === "stale" ?
-          <p className="text-xs font-bold text-amber-700">{stale}</p> : null}
+          <p className="text-xs font-bold text-amber-700">{copy.freshnessStale}</p> : null}
       </div>
     </div> : null}
   </section>;

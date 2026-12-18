@@ -174,15 +174,16 @@ export default function AccountDashboard({ locale, accountId, revision, nickname
         <ul className="mt-3 space-y-2">
           {(["higher-lower", "release-order"] as const).map(game => {
             const entry = active?.rankings.find(item => item.gameId === game && item.period === period);
+            const rank = entry?.rank ? copy.rank.replace("{rank}", fmt(entry.rank)) : null;
+            const score = typeof entry?.score === "number" ? ` · ${fmt(entry.score)}/10` : "";
             return <li key={game} className="rounded-lg bg-slate-50 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Link href={localizedHref(locale, gamePaths[game])} className="text-sm font-black text-blue-800 underline">{gameName(locale, game)}</Link>
-                <strong className="text-sm">{entry?.rank ? `${fmt(entry.rank)}${locale === "ko" ? copy.rank : " " + copy.rank} · ${entry.score}/10` : loading ? copy.loading : dataError ? copy.unavailable : copy.unranked}</strong>
+                <strong className="text-sm">{rank ? rank + score : loading ? copy.loading : dataError ? copy.unavailable : copy.unranked}</strong>
               </div>
             </li>;
           })}
         </ul>
-        <p className="mt-3 text-xs leading-5 text-slate-500">{copy.noRanks} · {copy.rankings}</p>
       </article>
     </div>
 

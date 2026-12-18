@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { useAccount } from "../../hooks/useAccount";
 import { localizedHref, numberLocales, type Locale } from "../../i18n/config";
+import { formatItems } from "../../i18n/formatters";
 import { getCommunityMessages } from "../../i18n/communityMessages";
 import { privacyReportLabels } from "../../i18n/privacyComplianceMessages";
 import { getCommunityFormMessages } from "../../i18n/communityFormMessages";
@@ -90,9 +91,9 @@ export function CommunityBoard({ locale }: { locale: Locale }) {
     {result.loading && <p role="status">{copy.loading}</p>}
     {result.error && <p role="alert" className={styles.error}>{copy.unavailable}</p>}
     {result.data?.posts.length === 0 && <p className={styles.notice}>{copy.empty}</p>}
-    <div className={styles.boardHead} aria-hidden="true"><span>{copy.titleLabel}</span><span>{copy.author}</span><span>{copy.date}</span></div>
+    {Boolean(result.data?.posts.length) && <div className={styles.boardHead} aria-hidden="true"><span>{copy.titleLabel}</span><span>{copy.author}</span><span>{copy.date}</span></div>}
     <div className={styles.postList}>{result.data?.posts.map(entry => <Link key={entry.id} prefetch={false} href={localizedHref(locale, `/community/${entry.id}`)} className={styles.postRow}>
-      <div className={styles.postTitle}><h2>{entry.title}</h2>{entry.commentCount > 0 && <span className={styles.replyCount} aria-label={`${copy.comments} ${entry.commentCount}`}>[{entry.commentCount}]</span>}
+      <div className={styles.postTitle}><h2>{entry.title}</h2>{entry.commentCount > 0 && <span className={styles.replyCount} aria-label={`${copy.comments} ${formatItems(locale, entry.commentCount)}`}>[{entry.commentCount.toLocaleString(numberLocales[locale])}]</span>}
         {entry.images.length > 0 && <span className={styles.attachmentBadge} aria-label={getCommunityImageMessages(locale).label}>▧</span>}
         {entry.status !== "published" && <span className={styles.status}>{copy[entry.status]}</span>}</div>
       <span className={styles.postAuthor}>{entry.alias}</span><time className={styles.postDate} dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString(numberLocales[locale], { dateStyle: "short", timeStyle: "short" })}</time>
@@ -200,7 +201,7 @@ export function CommunityPost({ id, locale }: { id: string; locale: Locale }) {
       {post.filtered && <p className={styles.notice}>{copy.filtered}</p>}
       {post.moderationNote && <p className={styles.notice}>{post.moderationNote}</p>}
       {post.isOwner && userId && post.status !== "withdrawn" && <WithdrawButton entry={post} kind="post" userId={userId} locale={locale} onDone={refresh} />}
-    </article><section className={styles.comments} aria-label={copy.comments}><h2>{copy.comments} {post.commentCount}</h2>
+    </article><section className={styles.comments} aria-label={copy.comments}><h2>{copy.comments} {formatItems(locale, post.commentCount)}</h2>
       {result.data?.comments.map(comment => <article key={comment.id} className={styles.comment} data-kind={comment.kind}>
         <EntryMeta entry={comment} locale={locale} /><EvidencePhotos images={comment.images} locale={locale} /><div className={styles.body}>{comment.body}</div><EvidenceLinks urls={comment.evidenceUrls} locale={locale} />
         {comment.filtered && <p className={styles.notice}>{copy.filtered}</p>}{comment.moderationNote && <p className={styles.notice}>{comment.moderationNote}</p>}

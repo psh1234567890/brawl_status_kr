@@ -5,6 +5,7 @@ import Link from "next/link";
 import BrawlImage from "../BrawlImage";
 import { useAccount } from "../../hooks/useAccount";
 import { localizedHref, type Locale } from "../../i18n/config";
+import { formatComparisonValue } from "../../i18n/minigames/comparisonMessages";
 import { getCompetitiveMessages } from "../../i18n/minigames/competitiveMessages";
 import type { PublicQuestion, CompetitiveGame, RankingPeriod } from "../../server/competitiveComparison";
 
@@ -112,7 +113,7 @@ export default function CompetitiveComparisonPanel({ locale, gameId }: { locale:
       className={`flex min-h-36 flex-col items-center justify-center gap-2 rounded-lg border-2 p-3 text-center focus-visible:outline-2 focus-visible:outline-blue-700 ${feedback && feedback.correctId === id ? "border-emerald-500 bg-emerald-50" : "border-slate-200 bg-slate-50 hover:border-blue-500"}`}>
       {imageUrl ? <BrawlImage src={imageUrl} width={80} height={80} sizes="80px" alt="" fallbackText={label.slice(0, 1)} className="h-20 w-20 object-contain" /> : <span aria-hidden className="text-3xl">🎮</span>}
       <strong className="break-words">{label}</strong>
-      <span className="text-xs">{value === undefined ? "?" : gameId === "higher-lower" ? value.toLocaleString(locale) + " HP" : new Date(value * 86_400_000).toISOString().slice(0, 10)}</span>
+      <span className="text-xs">{value === undefined ? "?" : formatComparisonValue(locale, gameId, value)}</span>
     </button>
   );
 
@@ -163,7 +164,7 @@ export default function CompetitiveComparisonPanel({ locale, gameId }: { locale:
               <span className="min-w-0 flex-1 break-all">{item.alias}</span>
               <strong>{item.score}/{item.total}</strong>
             </li>)}
-          </ol> : <p className="mt-3 text-sm">{copy.loading}</p>}
+          </ol> : <p className="mt-3 text-sm" role="status">{copy.loading}</p>}
       </div>
       <p className="text-xs leading-6 text-slate-600">{copy.privacy}</p>
       {userId ? <div className="border-t border-slate-200 pt-3">

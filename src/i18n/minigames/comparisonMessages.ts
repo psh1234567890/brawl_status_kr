@@ -1,4 +1,4 @@
-import type { Locale } from "../config";
+import { numberLocales, type Locale } from "../config";
 
 const messages = {
   ko: { hp: "기본 체력 (게임 데이터 기준)", earlier: "먼저 출시된 브롤러는?", higher: "기본 체력이 더 높은 브롤러는?",
@@ -22,6 +22,22 @@ const messages = {
   it: { hp: "PS base", earlier: "Chi è uscito prima?", higher: "Chi ha più PS base?", higherRules: "Confronta i PS di base senza bonus.", releaseRules: "Scegli il debutto pubblico precedente. Le date uguali sono escluse.", hpSource: "Fonte: dati del gioco tramite BrawlAPI.", releaseSource: "Fonte: cronologia della community Liquipedia, non ufficiale.", pool: "{count} brawler", shown: "Risposta", localBest: "Record salvato sul dispositivo e sincronizzabile con un account abilitato." },
   ru: { hp: "Базовое здоровье", earlier: "Кто вышел раньше?", higher: "У кого больше базовое здоровье?", higherRules: "Сравнивайте базовое здоровье без усилений.", releaseRules: "Выберите более ранний публичный релиз. Одинаковые даты исключены.", hpSource: "Источник: данные игры через BrawlAPI.", releaseSource: "Источник: хронология сообщества Liquipedia, неофициальная.", pool: "Бойцов: {count}", shown: "Ответ", localBest: "Рекорд хранится на устройстве и может синхронизироваться с доступным аккаунтом." },
 } satisfies Record<Locale, Record<string, string>>;
+
+const healthLabels: Record<Locale, string> = {
+  ko: "체력 {value}", en: "{value} HP", ja: "HP {value}", "pt-br": "{value} HP",
+  es: "{value} PS", tr: "{value} can", de: "{value} HP", fr: "{value} PV",
+  it: "{value} PS", ru: "{value} ОЗ",
+};
+
+export function formatComparisonValue(locale: Locale, kind: "higher-lower" | "release-order", value: number) {
+  if (kind === "higher-lower") {
+    return healthLabels[locale].replace("{value}", value.toLocaleString(numberLocales[locale]));
+  }
+
+  return new Date(value * 86_400_000).toLocaleDateString(numberLocales[locale], {
+    dateStyle: "medium", timeZone: "UTC",
+  });
+}
 
 export function getComparisonMessages(locale: Locale) {
   return messages[locale];

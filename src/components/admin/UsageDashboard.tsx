@@ -186,7 +186,7 @@ export default function UsageDashboard() {
     <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900">
       <div className="mx-auto max-w-5xl space-y-6">
         <header className="rounded-2xl bg-white p-6 shadow-sm">
-          <p className="text-sm font-bold text-blue-600">Brawloop · PRIVATE</p>
+          <p className="text-sm font-bold text-blue-600">Brawloop · 운영자 전용</p>
           <h1 className="mt-1 text-3xl font-black">사이트 이용 통계</h1>
           <p className="mt-2 text-sm text-slate-600">방문은 익명 시간대별 합계로, 검색 태그와 방문자 접속 국가 코드는 7일간 시간대별 합계로 기록합니다. 검색자의 IP·사이트 계정 정보는 검색 통계에 저장하지 않습니다. 방문 세션은 순 방문자 수가 아닙니다.</p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -197,7 +197,7 @@ export default function UsageDashboard() {
             </label>
           </div>
         </header>
-        {status === "loading" ? <p role="status">통계 불러오는 중...</p> : null}
+        {status === "loading" ? <p role="status">통계를 불러오는 중…</p> : null}
         {status === "denied" ? (
           <section className="rounded-xl border bg-white p-6">
             <h2 className="text-lg font-black">운영자 인증 필요</h2>
@@ -246,9 +246,9 @@ export default function UsageDashboard() {
                         <th scope="col" className="px-3 py-3">API</th>
                         <th scope="col" className="px-3 py-3 text-right">요청</th>
                         <th scope="col" className="px-3 py-3 text-right">평균</th>
-                        <th scope="col" className="px-3 py-3 text-right">P95 구간</th>
-                        <th scope="col" className="px-3 py-3 text-right">5xx</th>
-                        <th scope="col" className="px-3 py-3 text-right">429</th>
+                        <th scope="col" className="px-3 py-3 text-right">P95 응답 구간</th>
+                        <th scope="col" className="px-3 py-3 text-right">5xx 오류</th>
+                        <th scope="col" className="px-3 py-3 text-right">429 응답</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -261,10 +261,10 @@ export default function UsageDashboard() {
                             <td className="px-3 py-3 text-right tabular-nums">{summary.averageMs === null ? "—" : `${n(summary.averageMs)}ms`}</td>
                             <td className="px-3 py-3 text-right whitespace-nowrap">{summary.p95Band ?? "—"}</td>
                             <td className="px-3 py-3 text-right tabular-nums">
-                              {n(summary.serverErrors)}건 ({summary.serverErrorRate?.toFixed(1) ?? "—"}%)
+                              {n(summary.serverErrors)}건{summary.serverErrorRate !== null ? ` (${summary.serverErrorRate.toFixed(1)}%)` : ""}
                             </td>
                             <td className="px-3 py-3 text-right tabular-nums">
-                              {n(summary.rateLimited)}건 ({summary.limitRate?.toFixed(1) ?? "—"}%)
+                              {n(summary.rateLimited)}건{summary.limitRate !== null ? ` (${summary.limitRate.toFixed(1)}%)` : ""}
                             </td>
                           </tr>
                         );

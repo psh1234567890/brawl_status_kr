@@ -13,28 +13,34 @@ export function lookupByName(record: Record<string, string>, name: string | null
   return record[clean] ?? record[clean.toUpperCase()];
 }
 
-const normalizedMapLookups = new WeakMap<Record<string, string>, Map<string, string | null>>();
+const looseLookups = new WeakMap<Record<string, string>, Map<string, string | null>>();
 
-function normalizeMapKey(name: string) {
+/** `hotZone2v2`, `HotZone2v2` and `Hot Zone 2v2` share one key. */
+function looseKey(name: string) {
   return name.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 }
 
-export function lookupMapName(record: Record<string, string>, name: string) {
+/**
+ * Finds a name by its exact spelling, then by a spelling that differs only in case, spacing or punctuation.
+ * The public API, the game files and the catalog spell the same mode or map differently.
+ * Spellings whose translations disagree are not matched.
+ */
+export function lookupLooseName(record: Record<string, string>, name: string | null | undefined) {
   const exact = lookupByName(record, name);
   if (exact) return exact;
 
-  let lookup = normalizedMapLookups.get(record);
+  let lookup = looseLookups.get(record);
   if (!lookup) {
     lookup = new Map();
     for (const [key, value] of Object.entries(record)) {
-      const normalized = normalizeMapKey(key);
-      if (!normalized) continue;
-      const previous = lookup.get(normalized);
-      lookup.set(normalized, previous === undefined || previous === value ? value : null);
+      const loose = looseKey(key);
+      if (!loose) continue;
+      const previous = lookup.get(loose);
+      lookup.set(loose, previous === undefined || previous === value ? value : null);
     }
-    normalizedMapLookups.set(record, lookup);
+    looseLookups.set(record, lookup);
   }
-  return lookup.get(normalizeMapKey(name)) ?? undefined;
+  return lookup.get(looseKey(cleanName(name))) ?? undefined;
 }
 
 export function formatEnglishDisplayName(value: string) {
@@ -50,9 +56,11 @@ export function formatEnglishDisplayName(value: string) {
 }
 
 export function formatLocalizedDisplayName(value: string, locale: Locale) {
-  if (!value || value !== value.toLocaleUpperCase(numberLocales[locale])) return value;
-  if (value === "8-BIT") return value;
   const localeName = numberLocales[locale];
+  // Team sizes such as "5x5" and "2c2" are lower case inside otherwise upper-case game names.
+  const letters = value.replace(/\d\p{Ll}\d/gu, "");
+  if (!value || letters !== letters.toLocaleUpperCase(localeName)) return value;
+  if (value === "8-BIT") return value;
   return value
     .toLocaleLowerCase(localeName)
     .replace(/(^|[\s-])(\p{L})/gu, (_, prefix: string, letter: string) =>

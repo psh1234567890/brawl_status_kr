@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { reportUnnamedCatalogNames } from "../../../server/catalogNameReport";
 import { getEventRotation, getEventRotationCacheTtl } from "../../../server/eventRotation";
 import { withApiMonitoring } from "../../../server/observability";
 import { rejectRateLimitedRequest } from "../../../server/rateLimit";
@@ -16,6 +17,7 @@ async function getEvents(request: Request) {
 
   try {
     const rotation = await getEventRotation();
+    reportUnnamedCatalogNames(rotation);
     const ttl = getEventRotationCacheTtl(rotation);
     const headers = new Headers({ "Cache-Control": "no-store" });
     if (ttl > 0) headers.set("Netlify-CDN-Cache-Control", `public, durable, max-age=${ttl}, must-revalidate`);

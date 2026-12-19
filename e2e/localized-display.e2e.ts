@@ -169,6 +169,23 @@ test("2v2 Hot Zone is shown in Korean while filters and links keep the API ident
   expect(href.searchParams.get("map")).toBe("Belle's Rock");
 });
 
+for (const locale of locales.filter(locale => locale !== "ko")) {
+  test(`2v2 Hot Zone and the best mode have a name in ${locale}`, async ({ page }) => {
+    const name = translateModeName("hotZone2v2", locale);
+    expect(name).not.toBe("hotZone2v2");
+    await mockPlayer(page, { name: "E2E Player", map: "Belle's Rock" });
+    await page.goto(`${localizedHref(locale, "/")}?tag=${tag}`);
+    // The best mode on the overview comes from the same battle and uses the catalog passed to the page.
+    await expect(page.locator("main").getByText(name, { exact: true }).first()).toBeVisible();
+
+    await page.getByRole("button", { name: getMessages(locale).home.tabs.matches, exact: true }).click();
+    const modeFilter = page.locator("select").filter({ has: page.locator('option[value="hotZone2v2"]') });
+    await modeFilter.selectOption({ label: name });
+    await expect(modeFilter).toHaveValue("hotZone2v2");
+    await expect(page.getByText("hotZone2v2")).toHaveCount(0);
+  });
+}
+
 test("player and club names that match game terms are not translated", async ({ page }) => {
   await mockPlayer(page, { name: "SHELLY", club: "Brawl Ball" });
   await openBattles(page);

@@ -110,7 +110,7 @@ export const mapDict: Record<string, string> =
     "Flowing Springs": "흐르는 샘",
     "Waters of Doom": "파멸의 물",
 
-    // 와이프아웃 (Wipeout)
+    // 클린 아웃 (Wipeout)
     "Infinite Doom": "무한한 파멸",
     "Quad Damage": "쿼드 데미지",
     "The Great Open": "탁 트인 공간",
@@ -245,7 +245,7 @@ export const modeDict: Record<string, string> =
     bounty: "바운티",
     hotZone: "핫 존",
     knockout: "녹아웃",
-    wipeout: "와이프아웃",
+    wipeout: "클린 아웃",
     duels: "듀얼",
     trioShowdown: "트리오 쇼다운",
     friendly: "친선",

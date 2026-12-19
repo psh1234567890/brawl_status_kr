@@ -18,7 +18,7 @@ import {
 } from "../constants/generatedBrawlAdditionalTranslations";
 import { numberLocales, type Locale } from "../i18n/config";
 
-import { cleanName, lookupByName, formatEnglishDisplayName, formatLocalizedDisplayName } from "./translationLookup";
+import { cleanName, lookupByName, lookupLooseName, formatEnglishDisplayName, formatLocalizedDisplayName } from "./translationLookup";
 export { translateMapName, translateModeName } from "./catalogNames";
 
 const abilityNameFallbackDict: Record<string, string> = {
@@ -255,9 +255,9 @@ export function translateModeDescription(
   if (locale === "en") return cleanName(fallback);
   const localizedDescriptions = generatedAdditionalModeDescriptionDicts[locale];
   if (localizedDescriptions) {
-    return lookupByName(localizedDescriptions, clean) ?? cleanName(fallback);
+    return lookupLooseName(localizedDescriptions, clean) ?? cleanName(fallback);
   }
-  return lookupByName(generatedModeDescriptionDict, clean) ?? cleanName(fallback);
+  return lookupLooseName(generatedModeDescriptionDict, clean) ?? cleanName(fallback);
 }
 
 export function translateRarityName(name: string | null | undefined, locale: Locale = "ko") {

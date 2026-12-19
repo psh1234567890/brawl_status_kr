@@ -107,6 +107,12 @@ jobs:
           CI: "1"
           MINIGAMES_E2E_FIXTURES: "1"
 
+      - name: Localized display, comparison, search-state and crawler end-to-end tests
+        run: npx playwright test e2e/localized-display.e2e.ts e2e/player-comparison.e2e.ts e2e/search-states.e2e.ts e2e/crawler-requests.e2e.ts e2e/early-input.e2e.ts
+        env:
+          CI: "1"
+          MINIGAMES_E2E_FIXTURES: "1"
+
       - name: Account and auth end-to-end tests
         run: npx playwright test e2e/account.e2e.ts e2e/auth.e2e.ts e2e/community.e2e.ts
         env:

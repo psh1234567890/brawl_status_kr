@@ -35,6 +35,21 @@ describe("compact battle storage contracts", () => {
     expect(logs.sql).not.toMatch(/\bbattle_detail\b/);
   });
 
+  it("shares matching metadata without losing duplicate rows or different source details", () => {
+    const player = { battleFingerprint: "abc|한글", map: "A", mode: "test", battleTimestamp: new Date(0),
+      playerTag: "TEST", brawlerName: "B", result: "draw", teamIndex: 1 };
+    const query = dialect.sqlToQuery(buildCompactParticipantInsert([
+      player, { ...player, map: "B" }, { ...player, battleTimestamp: new Date(0) }, { ...player, battleTimestamp: null },
+    ]));
+    const batches = JSON.parse(query.params[0] as string);
+    expect(batches).toMatchObject([
+      { fingerprint: player.battleFingerprint, map: "A", players: [{ playerTag: "TEST" }, { playerTag: "TEST" }] },
+      { map: "B", players: [{ playerTag: "TEST" }] },
+      { map: "A", battleTimestamp: null, players: [{ playerTag: "TEST" }] },
+    ]);
+    expect(query.sql).not.toContain(player.battleFingerprint);
+  });
+
   it("uses only a fixed integer identifier for compact stats", () => {
     const counter = dialect.sqlToQuery(buildCounterStatsQuery("SHELLY", "compact-v1"));
     const team = dialect.sqlToQuery(buildTeamCompStatsQuery("Test Map", "compact-v1"));

@@ -1,3 +1,4 @@
+import { measureSearchStage } from "../../../../server/searchTiming";
 import { inArray, sql } from "drizzle-orm";
 import { db } from "../../../../db";
 import { battleLogs } from "../../../../db/schema";
@@ -14,13 +15,13 @@ export async function GET(request: Request) {
   if (!tag || !isValidPlayerTag(tag)) {
     return Response.json({ error: "올바른 플레이어 태그가 필요합니다." }, { status: 400 });
   }
-  const sharedLimited = await rejectSharedPublicRateLimit(request, "public-player-history", 60);
+  const sharedLimited = await measureSearchStage("summary.limit", () => rejectSharedPublicRateLimit(request, "public-player-history", 60));
   if (sharedLimited) return sharedLimited;
 
   try {
     const normalized = normalizePlayerTag(tag);
     const tags = [...new Set([tag, normalized, `#${normalized}`])];
-    const result = await db.execute<{ summary: PlayerSearchSummary }>(sql`
+    const result = await measureSearchStage("summary.query", () => db.execute<{ summary: PlayerSearchSummary }>(sql`
       WITH player_battles AS MATERIALIZED (
         SELECT brawler_name, mode, map, result, trophy_change,
                (battle_timestamp AT TIME ZONE 'Asia/Seoul')::date AS day
@@ -66,7 +67,7 @@ export async function GET(request: Request) {
           'topMaps', (SELECT coalesce(jsonb_agg(maps ORDER BY plays DESC, name), '[]') FROM maps)
         )
       ) AS summary FROM totals
-    `);
+    `));
     return Response.json(result.rows[0].summary, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error(JSON.stringify({ event: "player_summary_failed", errorName: error instanceof Error ? error.name : "UnknownError" }));

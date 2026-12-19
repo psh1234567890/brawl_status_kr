@@ -31,6 +31,24 @@ describe("battle lookup and persistence isolation", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
+  it("emits only fixed stage names, outcomes and durations when opted in", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      vi.stubEnv("BRAWLOOP_SEARCH_TIMING", "0");
+      await POST(request());
+      expect(info).not.toHaveBeenCalled();
+      vi.stubEnv("BRAWLOOP_SEARCH_TIMING", "1");
+      mocks.save.mockRejectedValue(new Error("sensitive database detail"));
+      await POST(request("POST", "https://example.test", "88PQ"));
+      const stages = info.mock.calls.map(([value]) => JSON.parse(value));
+      expect(stages).toEqual(["matches.limit", "matches.upstream", "matches.save"].map(stage => ({
+        event: "search_stage", stage, ok: stage !== "matches.save", durationMs: expect.any(Number),
+      })));
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("still returns authentic battles when database persistence is unavailable", async () => {
     mocks.save.mockRejectedValue(new Error("sensitive database detail"));
     const response = await POST(request());

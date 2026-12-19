@@ -152,22 +152,25 @@ export async function getDeletionAccount(
     throw new AccountError(403, "ACCOUNT_MISMATCH");
   }
 
-  const identity = await db.$client.query<{ account_id: string }>(
-    "SELECT account_id FROM public.auth_accounts WHERE user_id = $1 AND provider_id = 'google'",
-    [session.user.id],
-  );
-  const googleSubject = identity.rows[0]?.account_id;
-  if (!googleSubject || !isDeletionGoogleSubjectAllowed(googleSubject)) {
-    throw new AccountError(403, "PILOT_ACCESS_REQUIRED");
-  }
-
   return {
     userId: session.user.id,
     sessionId: session.session.id,
     sessionCreatedAt: new Date(session.session.createdAt),
     sessionExpiresAt: new Date(session.session.expiresAt),
-    googleSubject,
+    googleSubject: await requireDeletionSubject(session.user.id),
   };
+}
+
+async function requireDeletionSubject(userId: string) {
+  const identity = await db.$client.query<{ account_id: string }>(
+    "SELECT account_id FROM public.auth_accounts WHERE user_id = $1 AND provider_id = 'google'",
+    [userId],
+  );
+  const googleSubject = identity.rows[0]?.account_id;
+  if (!googleSubject || !isDeletionGoogleSubjectAllowed(googleSubject)) {
+    throw new AccountError(403, "PILOT_ACCESS_REQUIRED");
+  }
+  return googleSubject;
 }
 
 export async function createDeletionReauthIntent(
@@ -210,7 +213,17 @@ export async function createDeletionReauthIntent(
 }
 
 export async function readDeletionReauthForCurrentSession(request: Request) {
-  const account = await getDeletionAccount(request);
+  return readDeletionStatus(request, await getDeletionAccount(request));
+}
+
+// GET /account only. Mutations still authenticate independently and require proof.
+export async function readAuthenticatedDeletionStatus(request: Request, account: AuthenticatedAccount) {
+  return readDeletionStatus(request, {
+    ...account, googleSubject: await requireDeletionSubject(account.userId),
+  });
+}
+
+async function readDeletionStatus(request: Request, account: AuthenticatedAccount & { googleSubject: string }) {
   const stored = await readIntent(request);
   // A browser marker can outlive this server-owned, expiring intent (including
   // when another tab completed deletion). Activity is a UI hint, never proof.

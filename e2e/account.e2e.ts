@@ -73,7 +73,7 @@ test("dashboard endpoint requires login and only returns account-owned summary",
   const playerCard = page.getByRole("article", { name: "My player" });
   await expect(playerCard.locator('img[src*="/ranked/regular/Mythic.png"]')).toBeVisible();
   await expect(playerCard.locator('img[src*="/ranked/regular/Legendary.png"]')).toBeVisible();
-  await expect(page.getByRole("article", { name: "My verified ranks" })).toContainText("3 rank");
+  await expect(page.getByRole("article", { name: "My verified ranks" })).toContainText("Rank 3 · 9/10");
   await expect(page.getByRole("article", { name: "Recent searches on this device" })).toContainText("Recent searches belong only to this browser");
 });
 

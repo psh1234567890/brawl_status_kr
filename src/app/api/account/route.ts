@@ -11,6 +11,7 @@ import {
 } from "../../../server/account";
 import {
   getDeletionAccount,
+  readAuthenticatedDeletionStatus,
   readDeletionReauthForCurrentSession,
   requireVerifiedDeletionProof,
   clearDeletionCookie,
@@ -111,7 +112,7 @@ export async function GET(request: Request) {
       },
     ]);
     if (userLimited) return userLimited;
-    const deletion = await readDeletionReauthForCurrentSession(request);
+    const deletion = await readAuthenticatedDeletionStatus(request, account);
     return accountJson({
       state: "account",
       syncEnabled: isAccountSyncEnabled(),

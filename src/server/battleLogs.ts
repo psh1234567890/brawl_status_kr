@@ -41,8 +41,8 @@ export async function saveBattleLogs(playerTag: string, items: BattleLogItem[]) 
     };
   });
 
-  const participantValues = validItems.flatMap((match) =>
-    buildTeamParticipantValues(playerTag, match),
+  const participantValues = values.flatMap((row) =>
+    buildTeamParticipantValues(row),
   );
   const layout = getBattleStorageLayout();
   if (layout === "auto") {
@@ -79,22 +79,20 @@ export async function saveBattleLogs(playerTag: string, items: BattleLogItem[]) 
   }
 }
 
-function buildTeamParticipantValues(playerTag: string, match: BattleLogItem) {
-  const teams = match.battle.teams;
-  const mode = match.event.mode ?? "friendly";
-  const playerTeamIndex = getPlayerTeamIndex(match, playerTag);
-  if (
-    !teams ||
-    playerTeamIndex === null ||
-    isMetaPerspectiveOnly(match)
-  ) {
-    return [];
-  }
-
-  const battleFingerprint = createBattleFingerprint(match);
-  const battleTimestamp = parseBattleTime(match.battleTime);
-  const map = match.event.map ?? "친선 경기";
-  const searchedResult = getNormalizedBattleResult(match);
+function buildTeamParticipantValues(row: {
+  battleDetailJson: BattleLogItem;
+  playerTeamIndex: number | null;
+  metaPerspectiveOnly: boolean;
+  battleFingerprint: string;
+  battleTimestamp: ReturnType<typeof parseBattleTime>;
+  mode: string;
+  map: string;
+  result: ReturnType<typeof getNormalizedBattleResult>;
+}) {
+  const { battleDetailJson, playerTeamIndex, metaPerspectiveOnly, battleFingerprint,
+    battleTimestamp, mode, map, result: searchedResult } = row;
+  const teams = battleDetailJson.battle.teams;
+  if (!teams || playerTeamIndex === null || metaPerspectiveOnly) return [];
 
   return teams.flatMap((team, index) => {
     const teamIndex = index + 1;

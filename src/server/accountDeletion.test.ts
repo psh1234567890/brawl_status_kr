@@ -12,7 +12,7 @@ vi.mock("./account", () => ({
   isUUID: (value: unknown) => typeof value === "string" && /^[0-9a-f-]{36}$/.test(value),
 }));
 
-import { readDeletionReauthForCurrentSession } from "./accountDeletion";
+import { readAuthenticatedDeletionStatus, readDeletionReauthForCurrentSession } from "./accountDeletion";
 
 const userId = "00000000-0000-4000-8000-000000000001";
 const otherId = "00000000-0000-4000-8000-000000000002";
@@ -46,6 +46,17 @@ beforeEach(() => {
 });
 
 describe("server-owned deletion activity", () => {
+  it("reuses the authenticated session only for status and still checks the Google identity", async () => {
+    const account = { userId, sessionId: "fresh-session", sessionCreatedAt: new Date(Date.now() - 1_000) };
+    mocks.query.mockResolvedValueOnce({ rows: [{ account_id: "synthetic-subject" }] })
+      .mockResolvedValueOnce({ rows: [storedIntent()] });
+    expect(await readAuthenticatedDeletionStatus(cookieRequest(), account)).toMatchObject({ ready: true });
+    expect(mocks.getSession).not.toHaveBeenCalled();
+    expect(mocks.query).toHaveBeenCalledWith(expect.stringContaining("auth_accounts"), [userId]);
+    mocks.query.mockResolvedValueOnce({ rows: [] });
+    await expect(readAuthenticatedDeletionStatus(cookieRequest(), account)).rejects.toThrow();
+  });
+
   it("ignores absent, consumed or expired intents without approving deletion", async () => {
     const result = await readDeletionReauthForCurrentSession(cookieRequest());
     expect(result).toMatchObject({ ready: false, intentActive: false });

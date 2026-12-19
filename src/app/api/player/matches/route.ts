@@ -1,3 +1,4 @@
+import { measureSearchStage } from "../../../../server/searchTiming";
 import { NextResponse } from "next/server";
 import { saveBattleLogs } from "../../../../server/battleLogs";
 import { rejectRateLimitedRequest } from "../../../../server/rateLimit";
@@ -44,16 +45,16 @@ async function loadBattleLogs(request: Request, shouldSave: boolean) {
   }
 
   if (shouldSave) {
-    const sharedLimited = await rejectSharedPublicRateLimit(request, "public-matches-save", 15);
+    const sharedLimited = await measureSearchStage("matches.limit", () => rejectSharedPublicRateLimit(request, "public-matches-save", 15));
     if (sharedLimited) return sharedLimited;
   }
 
   try {
     const cleanTag = normalizePlayerTag(tag);
-    const { data, freshness } = await fetchBrawlApiSnapshot<BattleLogResponse>(
+    const { data, freshness } = await measureSearchStage("matches.upstream", () => fetchBrawlApiSnapshot<BattleLogResponse>(
       `/players/%23${cleanTag}/battlelog`,
       15_000, 2 * 60_000,
-    );
+    ));
     const items = Array.isArray(data.items) ? data.items : [];
 
     let storageStatus: BattleLogResponse["storageStatus"];
@@ -61,7 +62,7 @@ async function loadBattleLogs(request: Request, shouldSave: boolean) {
       storageStatus = freshness.status === "stale" ? "skipped-stale" : "saved";
       if (freshness.status !== "stale") {
         try {
-          await saveSnapshot(cleanTag, data, items);
+          await measureSearchStage("matches.save", () => saveSnapshot(cleanTag, data, items));
         } catch (error) {
           storageStatus = "unavailable";
           console.warn(JSON.stringify({

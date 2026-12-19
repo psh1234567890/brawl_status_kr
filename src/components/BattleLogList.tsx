@@ -202,12 +202,12 @@ function SummaryCell({
 }) {
   return (
     <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3">
-      <p className="truncate text-xs font-black text-slate-500">{label}</p>
-      <div className="mt-1 flex min-w-0 items-center gap-1.5">
+      <p className="text-xs font-black text-slate-500 [overflow-wrap:anywhere]">{label}</p>
+      <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
         {icon}
-        <p className="min-w-0 truncate text-lg font-black text-slate-950 sm:text-2xl">{value}</p>
+        <p className="min-w-0 text-lg font-black leading-snug text-slate-950 [overflow-wrap:anywhere] sm:text-2xl">{value}</p>
       </div>
-      <p className="mt-1 truncate text-xs font-bold text-slate-500">{detail}</p>
+      <p className="mt-1 text-xs font-bold text-slate-500 [overflow-wrap:anywhere]">{detail}</p>
     </div>
   );
 }

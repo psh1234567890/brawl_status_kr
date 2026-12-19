@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { accountDashboardMessages } from "../src/i18n/accountDashboardMessages";
 import { localizedHref } from "../src/i18n/config";
+import { getComponentMessages } from "../src/i18n/componentMessages";
 import { getMessages } from "../src/i18n/messages";
 
 const tag = "9C82J8YPP";
@@ -58,6 +59,23 @@ for (const width of [360, 390, 1280]) {
     await page.goto("/account");
     const card = page.getByRole("article", { name: accountDashboardMessages.ko.myPlayer, exact: true });
     await expectFullyVisible(card.getByText(longName));
+    await expectNoSidewaysScroll(page);
+  });
+}
+
+for (const [locale, width] of [["ko", 360], ["ko", 390], ["de", 360], ["ko", 1280]] as const) {
+  test(`battle summary cells show their full text at ${width}px in ${locale}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await mockPlayer(page, { name: "E2E Player" });
+    await page.goto(`${localizedHref(locale, "/")}?tag=${tag}`);
+    await page.getByRole("button", { name: getMessages(locale).home.tabs.matches, exact: true }).click();
+    const summary = page.getByRole("region", { name: getComponentMessages(locale).battleLog.title, exact: true });
+    const texts = summary.locator("p");
+    // One description plus a label, value, and detail in each of the three cells.
+    await expect(texts).toHaveCount(10);
+    if (locale === "ko") await expect(texts.filter({ hasText: "2대2 핫 존" })).toHaveCount(1);
+    await summary.screenshot({ path: test.info().outputPath("battle-summary.png") });
+    for (const text of await texts.all()) await expectFullyVisible(text);
     await expectNoSidewaysScroll(page);
   });
 }

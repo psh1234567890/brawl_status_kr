@@ -34,6 +34,8 @@ import {
   estimatePlayTime,
 } from "../utils/brawlHelpers";
 import { translateCatalogMode, type CatalogNames } from "../utils/catalogNameLookup";
+import { statState, statValue, type StatState } from "../utils/statStatus";
+import { statStatusMessages } from "../i18n/statStatusMessages";
 import { isValidPlayerTag, normalizePlayerTag } from "../utils/playerTag";
 import { pushBrowserSearch } from "../utils/urlState";
 
@@ -126,6 +128,18 @@ export default function Home({ locale, catalog }: { locale: Locale; catalog: Cat
     ? search.favoriteSearches.includes(normalizedCurrentTag)
     : false;
   const resultTabs = RESULT_TAB_IDS.map((id) => ({ id, label: copy.home.tabs[id] }));
+  const statusCopy = statStatusMessages[locale];
+  // Figures from the battle log and the stored summary arrive after the profile and can fail on their own.
+  const recentState = statState(search.battleStatus, summary.total > 0);
+  const bestModeState = statState(search.battleStatus, summary.maxModeWins > 0);
+  const storedState = statState(search.summaryStatus);
+  const statDetail = (state: StatState, detail: string, none: string) =>
+    state === "value" ? detail : state === "none" ? none : statusCopy[state];
+  const retryButton = (
+    <button type="button" onClick={search.retryStats} className="mt-4 min-h-11 rounded-lg bg-slate-950 px-4 text-sm font-black text-white hover:bg-blue-700">
+      {statusCopy.retry}
+    </button>
+  );
 
   function resetResultPanels() {
     setActivePanel("overview");
@@ -215,6 +229,7 @@ export default function Home({ locale, catalog }: { locale: Locale; catalog: Cat
               playTime={playTime}
               recentMatches={summary.total}
               recentWinRate={summary.winRate}
+              recentState={recentState}
               locale={locale}
               actionsLabel={actionCopy.actionLabel}
               actions={
@@ -296,6 +311,9 @@ export default function Home({ locale, catalog }: { locale: Locale; catalog: Cat
                     catalog={catalog}
                     summary={summary}
                     history={search.playerHistory}
+                    recentState={recentState}
+                    bestModeState={bestModeState}
+                    storedState={storedState}
                     brawlerCount={search.playerData.brawlers.length}
                     onOpenPanel={setActivePanel}
                   />
@@ -310,8 +328,10 @@ export default function Home({ locale, catalog }: { locale: Locale; catalog: Cat
                     onSelectBattle={setSelectedBattle}
                     locale={locale}
                   />
-                ) : search.battleLoading ? (
+                ) : search.battleStatus === "loading" ? (
                   <LoadingPanel label={copy.home.tabs.matches} loadingText={copy.home.searching} />
+                ) : search.battleStatus === "failed" ? (
+                  <EmptyPanel title={copy.home.battleMissingTitle} body={statusCopy.battleFailedBody} action={retryButton} />
                 ) : (
                   <EmptyPanel title={copy.home.battleMissingTitle} body={copy.home.battleMissingBody} />
                 )
@@ -330,8 +350,10 @@ export default function Home({ locale, catalog }: { locale: Locale; catalog: Cat
               {activePanel === "history" ? (
                 search.playerHistory ? (
                   <PlayerHistoryPanel history={search.playerHistory} locale={locale} />
-                ) : search.historyLoading ? (
+                ) : search.summaryStatus === "loading" ? (
                   <LoadingPanel label={copy.home.tabs.history} loadingText={copy.home.searching} />
+                ) : search.summaryStatus === "failed" ? (
+                  <EmptyPanel title={statusCopy.historyFailedTitle} body={statusCopy.historyFailedBody} action={retryButton} />
                 ) : (
                   <EmptyPanel title={copy.home.historyPreparingTitle} body={copy.home.historyPreparingBody} />
                 )
@@ -339,10 +361,10 @@ export default function Home({ locale, catalog }: { locale: Locale; catalog: Cat
             </div>
 
             <aside className="hidden flex-col gap-4 lg:flex">
-              <SideSummary title={copy.home.recentWinRate} value={`${summary.winRate}%`} detail={formatWinLossDraw(locale, summary.wins, summary.defeats, summary.draws)} />
-              <SideSummary title={copy.home.bestMode} value={translateCatalogMode(summary.bestMode, locale, catalog)} detail={summary.maxModeWins > 0 ? formatWins(locale, summary.maxModeWins) : copy.home.battleDataShort} />
+              <SideSummary title={copy.home.recentWinRate} value={statValue(recentState, `${summary.winRate}%`)} detail={statDetail(recentState, formatWinLossDraw(locale, summary.wins, summary.defeats, summary.draws), statusCopy.none)} />
+              <SideSummary title={copy.home.bestMode} value={statValue(bestModeState, translateCatalogMode(summary.bestMode, locale, catalog))} detail={statDetail(bestModeState, formatWins(locale, summary.maxModeWins), copy.home.battleDataShort)} />
               <SideSummary title={copy.home.ownedBrawlers} value={formatItems(locale, search.playerData.brawlers.length)} detail={copy.home.brawlerTabDetail} />
-              <SideSummary title={copy.home.storedBattles} value={formatBattles(locale, search.playerHistory?.totalTrackedGames ?? 0)} detail={copy.home.friendlyExcluded} />
+              <SideSummary title={copy.home.storedBattles} value={statValue(storedState, formatBattles(locale, search.playerHistory?.totalTrackedGames ?? 0))} detail={statDetail(storedState, copy.home.friendlyExcluded, copy.home.friendlyExcluded)} />
             </aside>
             </div>
             <HomeCurrentMaps locale={locale} catalog={catalog} />
@@ -362,6 +384,8 @@ export default function Home({ locale, catalog }: { locale: Locale; catalog: Cat
             skinInventoryError={search.skinInventoryError}
             recentStat={recentBrawlerStat}
             dbStat={dbBrawlerStat}
+            recentStatPending={search.battleStatus === "loading" || search.battleStatus === "failed" ? statusCopy[search.battleStatus] : undefined}
+            dbStatPending={search.summaryStatus === "loading" || search.summaryStatus === "failed" ? statusCopy[search.summaryStatus] : undefined}
             locale={locale}
             onClose={() => setSelectedBrawler(null)}
           />
@@ -422,7 +446,7 @@ function SearchChipGroup({
                   : "border border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:text-blue-700"
               }`}
             >
-              {profile ? <span className="block max-w-48 truncate">{profile.name} · {profile.trophies.toLocaleString(numberLocales[locale])}</span> : null}
+              {profile ? <span className="block max-w-48 [overflow-wrap:anywhere]">{profile.name} · {profile.trophies.toLocaleString(numberLocales[locale])}</span> : null}
               <span className={profile ? "block text-[10px] opacity-70" : ""}>{savedTag}</span>
             </button>
           ); })}
@@ -437,6 +461,9 @@ function OverviewPanel({
   catalog,
   summary,
   history,
+  recentState,
+  bestModeState,
+  storedState,
   brawlerCount,
   onOpenPanel,
 }: {
@@ -444,10 +471,16 @@ function OverviewPanel({
   catalog: CatalogNames;
   summary: RecentBattleSummary;
   history: PlayerHistoryResponse | null;
+  recentState: StatState;
+  bestModeState: StatState;
+  storedState: StatState;
   brawlerCount: number;
   onOpenPanel: (panel: ResultPanel) => void;
 }) {
   const copy = getMessages(locale);
+  const statusCopy = statStatusMessages[locale];
+  const statDetail = (state: StatState, detail: string, none: string) =>
+    state === "value" ? detail : state === "none" ? none : statusCopy[state];
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <div>
@@ -462,14 +495,14 @@ function OverviewPanel({
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <OverviewMetric
           label={copy.home.recentWinRate}
-          value={`${summary.winRate}%`}
-          detail={formatBattleRecord(locale, summary.total, summary.wins, summary.defeats)}
+          value={statValue(recentState, `${summary.winRate}%`)}
+          detail={statDetail(recentState, formatBattleRecord(locale, summary.total, summary.wins, summary.defeats), statusCopy.none)}
           onClick={() => onOpenPanel("matches")}
         />
         <OverviewMetric
           label={copy.home.bestMode}
-          value={translateCatalogMode(summary.bestMode, locale, catalog)}
-          detail={summary.maxModeWins > 0 ? formatWins(locale, summary.maxModeWins) : copy.home.dataShort}
+          value={statValue(bestModeState, translateCatalogMode(summary.bestMode, locale, catalog))}
+          detail={statDetail(bestModeState, formatWins(locale, summary.maxModeWins), copy.home.dataShort)}
           onClick={() => onOpenPanel("matches")}
         />
         <OverviewMetric
@@ -480,8 +513,8 @@ function OverviewPanel({
         />
         <OverviewMetric
           label={copy.home.storedBattles}
-          value={formatBattles(locale, history?.totalTrackedGames ?? 0)}
-          detail={copy.home.accumulates}
+          value={statValue(storedState, formatBattles(locale, history?.totalTrackedGames ?? 0))}
+          detail={statDetail(storedState, copy.home.accumulates, copy.home.accumulates)}
           onClick={() => onOpenPanel("history")}
         />
       </div>
@@ -507,7 +540,7 @@ function OverviewMetric({
       className="min-h-28 rounded-lg border border-slate-200 bg-slate-50 p-4 text-left transition-colors hover:border-blue-300 hover:bg-blue-50"
     >
       <span className="block text-xs font-black text-slate-500">{label}</span>
-      <span className="mt-2 block truncate text-2xl font-black text-slate-950">{value}</span>
+      <span className="mt-2 block text-2xl font-black text-slate-950 [overflow-wrap:anywhere]">{value}</span>
       <span className="mt-1 block text-xs font-bold text-slate-500">{detail}</span>
     </button>
   );
@@ -525,17 +558,18 @@ function SideSummary({
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <p className="text-xs font-black text-slate-500">{title}</p>
-      <p className="mt-2 truncate text-2xl font-black text-slate-950">{value}</p>
+      <p className="mt-2 text-2xl font-black text-slate-950 [overflow-wrap:anywhere]">{value}</p>
       <p className="mt-1 text-xs font-bold text-slate-500">{detail}</p>
     </div>
   );
 }
 
-function EmptyPanel({ title, body }: { title: string; body: string }) {
+function EmptyPanel({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
   return (
     <section className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center shadow-sm">
       <h2 className="text-lg font-black text-slate-950">{title}</h2>
       <p className="mt-2 text-sm font-bold leading-6 text-slate-500">{body}</p>
+      {action}
     </section>
   );
 }

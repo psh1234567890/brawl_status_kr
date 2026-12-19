@@ -41,6 +41,9 @@ interface BrawlerDetailsModalProps {
   skinInventoryError?: string;
   recentStat: BrawlerStat & { topMode: string };
   dbStat?: BrawlerStat;
+  /** Wording to show instead of each card's figures while they load or after they failed to load. */
+  recentStatPending?: string;
+  dbStatPending?: string;
   onClose: () => void;
   locale?: Locale;
 }
@@ -54,6 +57,8 @@ export default function BrawlerDetailsModal({
   skinInventoryError = "",
   recentStat,
   dbStat,
+  recentStatPending,
+  dbStatPending,
   onClose,
   locale = "ko",
 }: BrawlerDetailsModalProps) {
@@ -240,9 +245,10 @@ export default function BrawlerDetailsModal({
               title={copy.recentStats}
               stat={recentStat}
               extra={recentStat.plays > 0 ? formatTopMode(locale, translateModeName(recentStat.topMode, locale)) : undefined}
+              pending={recentStatPending}
               locale={locale}
             />
-            <StatsCard title={copy.dbStats} stat={dbStat} locale={locale} />
+            <StatsCard title={copy.dbStats} stat={dbStat} pending={dbStatPending} locale={locale} />
           </aside>
         </div>
       </section>
@@ -456,18 +462,25 @@ function StatsCard({
   title,
   stat,
   extra,
+  pending,
   locale,
 }: {
   title: string;
   stat?: BrawlerStat;
   extra?: string;
+  /** Shown in place of the figures while their request is loading or after it failed. */
+  pending?: string;
   locale: Locale;
 }) {
   const copy = getComponentMessages(locale).brawlerDetails;
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4">
       <h3 className="text-sm font-black text-slate-950">{title}</h3>
-      {stat && stat.plays > 0 ? (
+      {pending ? (
+        <p role="status" className="mt-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 text-sm font-bold text-slate-500">
+          {pending}
+        </p>
+      ) : stat && stat.plays > 0 ? (
         <div className="mt-3 space-y-2 text-sm font-bold text-slate-700">
           <div className="flex items-center justify-between gap-3">
             <span>{copy.winRate}</span>

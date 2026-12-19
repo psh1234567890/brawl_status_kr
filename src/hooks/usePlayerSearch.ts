@@ -22,6 +22,7 @@ import {
 } from "../utils/playerSkinCache";
 import type { Locale } from "../i18n/config";
 import { getComponentMessages } from "../i18n/componentMessages";
+import type { LoadStatus } from "../utils/statStatus";
 
 const invalidPlayerTagMessage: Record<Locale, string> = {
   ko: "플레이어 태그 형식을 확인해 주세요.",
@@ -131,8 +132,9 @@ export function usePlayerSearch(locale: Locale = "ko") {
   const [skinInventoryStatus, setSkinInventoryStatus] = useState<PlayerSkinInventoryStatus>("idle");
   const [skinInventoryError, setSkinInventoryError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [battleLoading, setBattleLoading] = useState(false);
-  const [historyLoading, setHistoryLoading] = useState(false);
+  // The battle log and the stored summary load after the profile, so each keeps its own outcome.
+  const [battleStatus, setBattleStatus] = useState<LoadStatus>("idle");
+  const [summaryStatus, setSummaryStatus] = useState<LoadStatus>("idle");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const activeRequest = useRef<AbortController | null>(null);
@@ -158,11 +160,71 @@ export function usePlayerSearch(locale: Locale = "ko") {
     setSkinInventoryStatus("idle");
     setSkinInventoryError("");
     setLoading(false);
-    setBattleLoading(false);
-    setHistoryLoading(false);
+    setBattleStatus("idle");
+    setSummaryStatus("idle");
     setError("");
     setNotice("");
   }, [cancelRequests]);
+
+  const addNotice = useCallback((message: string) =>
+    setNotice((current) => current.includes(message) ? current : [current, message].filter(Boolean).join(" ")), []);
+
+  const requestBattles = useCallback((safeTag: string, signal: AbortSignal) =>
+    // Attach a rejection handler immediately so a fast failure cannot be unhandled.
+    fetchJson<BattleLogResponse>(
+      `/api/player/matches?tag=${safeTag}`,
+      { method: "POST", signal },
+      copy.dataLoad,
+      locale === "ko",
+    ).then(
+      (value) => ({ status: "fulfilled" as const, value }),
+      (reason: unknown) => ({ status: "rejected" as const, reason }),
+    ), [copy, locale]);
+
+  const loadSummary = useCallback((safeTag: string, signal: AbortSignal, isCurrent: () => boolean) => {
+    void fetchJson<PlayerSearchSummary>(
+      `/api/player/summary?tag=${safeTag}`,
+      { signal },
+      copy.dataLoad,
+      locale === "ko",
+    ).then(
+      ({ stats, history }) => {
+        if (!isCurrent()) return;
+        setDbStats(stats);
+        setPlayerHistory(history);
+        setSummaryStatus("ready");
+      },
+      (reason) => {
+        if (!isCurrent() || isAbortError(reason)) return;
+        setSummaryStatus("failed");
+        addNotice(copy.statsNotice);
+      },
+    );
+  }, [addNotice, copy, locale]);
+
+  // DB summaries must follow persistence so this search's newly saved battles are included in the same view.
+  const followBattleStats = useCallback((
+    battleResult: ReturnType<typeof requestBattles>,
+    safeTag: string,
+    signal: AbortSignal,
+    isCurrent: () => boolean,
+  ) => {
+    void battleResult.then((result) => {
+      if (!isCurrent()) return;
+      if (result.status === "fulfilled") {
+        setBattleLog(result.value);
+        setBattleStatus("ready");
+        if (result.value.dataFreshness?.status === "stale") addNotice(copy.staleNotice);
+        if (result.value.storageStatus === "unavailable") addNotice(copy.saveNotice);
+      } else if (isAbortError(result.reason)) {
+        return;
+      } else {
+        setBattleStatus("failed");
+        addNotice(copy.battleNotice);
+      }
+      loadSummary(safeTag, signal, isCurrent);
+    });
+  }, [addNotice, copy, loadSummary]);
 
   const recentSnapshot = useSyncExternalStore(
     (onStoreChange) => subscribeStoredTags(RECENT_TAGS_CHANGED_EVENT, onStoreChange),
@@ -201,8 +263,8 @@ export function usePlayerSearch(locale: Locale = "ko") {
 
       setTag(targetTag);
       setLoading(true);
-      setBattleLoading(true);
-      setHistoryLoading(true);
+      setBattleStatus("loading");
+      setSummaryStatus("loading");
       setError("");
       setNotice("");
       setPlayerData(null);
@@ -214,16 +276,7 @@ export function usePlayerSearch(locale: Locale = "ko") {
       setSkinInventoryError("");
 
       // Start both calls together, but do not block profile rendering on battle persistence.
-      // Attach a rejection handler immediately so a fast failure cannot be unhandled.
-      const battleResult = fetchJson<BattleLogResponse>(
-        `/api/player/matches?tag=${safeTag}`,
-        { method: "POST", signal: controller.signal },
-        copy.dataLoad,
-        locale === "ko",
-      ).then(
-        (value) => ({ status: "fulfilled" as const, value }),
-        (reason: unknown) => ({ status: "rejected" as const, reason }),
-      );
+      const battleResult = requestBattles(safeTag, controller.signal);
 
       try {
         const profile = await fetchJson<PlayerData>(
@@ -243,43 +296,15 @@ export function usePlayerSearch(locale: Locale = "ko") {
         ].slice(0, 5);
         persistStoredTags(RECENT_TAGS_KEY, updatedRecent, RECENT_TAGS_CHANGED_EVENT);
 
-        const addNotice = (message: string) =>
-          setNotice((current) => current.includes(message) ? current : [current, message].filter(Boolean).join(" "));
         if (profile.dataFreshness?.status === "stale") addNotice(copy.staleNotice);
 
-        // Render the profile immediately; DB summaries must follow persistence
-        // so this search's newly saved battles are included in the same view.
-        void battleResult.then((result) => {
-          if (!isCurrent()) return;
-          setBattleLoading(false);
-          if (result.status === "fulfilled") {
-            setBattleLog(result.value);
-            if (result.value.dataFreshness?.status === "stale") addNotice(copy.staleNotice);
-            if (result.value.storageStatus === "unavailable") addNotice(copy.saveNotice);
-          } else if (!isAbortError(result.reason)) {
-            addNotice(copy.battleNotice);
-          }
-          void fetchJson<PlayerSearchSummary>(
-            `/api/player/summary?tag=${safeTag}`,
-            { signal: controller.signal },
-            copy.dataLoad,
-            locale === "ko",
-          ).then(
-            ({ stats, history }) => {
-              if (!isCurrent()) return;
-              setDbStats(stats);
-              setPlayerHistory(history);
-            },
-            (reason) => { if (isCurrent() && !isAbortError(reason)) addNotice(copy.statsNotice); },
-          ).finally(() => {
-            if (isCurrent()) setHistoryLoading(false);
-          });
-        });
+        // Render the profile immediately; the battle log and summaries fill in behind it.
+        followBattleStats(battleResult, safeTag, controller.signal, isCurrent);
       } catch (requestError) {
         if (!isAbortError(requestError) && isCurrent()) {
           controller.abort();
-          setBattleLoading(false);
-          setHistoryLoading(false);
+          setBattleStatus("idle");
+          setSummaryStatus("idle");
           setSkinInventoryStatus("idle");
           setSkinInventoryError("");
           setError(
@@ -292,8 +317,36 @@ export function usePlayerSearch(locale: Locale = "ko") {
         if (isCurrent()) setLoading(false);
       }
     },
-    [copy, locale, recentSearches, tag],
+    [addNotice, copy, followBattleStats, locale, recentSearches, requestBattles, tag],
   );
+
+  /** Reloads the battle log and summaries for the displayed player without hiding the profile. */
+  const retryStats = useCallback(() => {
+    const targetTag = normalizePlayerTag(playerData?.tag ?? "");
+    if (!isValidPlayerTag(targetTag)) return;
+
+    activeRequest.current?.abort();
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    const sequence = requestSequence.current + 1;
+    requestSequence.current = sequence;
+    const safeTag = encodeURIComponent(targetTag);
+
+    const isCurrent = () => requestSequence.current === sequence;
+    const clearNotice = (...messages: string[]) => setNotice((current) =>
+      messages.reduce((text, message) => text.replace(message, ""), current).replace(/\s+/g, " ").trim());
+
+    setSummaryStatus("loading");
+    if (battleStatus === "ready") {
+      // The battle log is already saved and on screen; only the summary is missing.
+      clearNotice(copy.statsNotice);
+      loadSummary(safeTag, controller.signal, isCurrent);
+      return;
+    }
+    clearNotice(copy.battleNotice, copy.statsNotice);
+    setBattleStatus("loading");
+    followBattleStats(requestBattles(safeTag, controller.signal), safeTag, controller.signal, isCurrent);
+  }, [battleStatus, copy, followBattleStats, loadSummary, playerData, requestBattles]);
 
   const loadSkinInventory = useCallback(async () => {
     const targetTag = normalizePlayerTag(playerData?.tag ?? "");
@@ -379,13 +432,14 @@ export function usePlayerSearch(locale: Locale = "ko") {
     skinInventoryStatus,
     skinInventoryError,
     loading,
-    battleLoading,
-    historyLoading,
+    battleStatus,
+    summaryStatus,
     error,
     notice,
     recentSearches,
     favoriteSearches,
     handleSearch,
+    retryStats,
     resetSearch,
     loadSkinInventory,
     toggleFavorite,

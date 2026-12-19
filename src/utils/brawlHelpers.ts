@@ -169,7 +169,8 @@ export function calculateRecentBattleSummary(
   let wins = 0;
   let defeats = 0;
   let draws = 0;
-  let bestMode = "데이터 부족";
+  // Empty until a win is counted; screens show their own wording for "no data".
+  let bestMode = "";
   let maxModeWins = 0;
 
   for (const match of battleLog?.items ?? []) {

@@ -2,6 +2,8 @@ import { rankDict } from "../constants/ranks";
 import { numberLocales, type Locale } from "../i18n/config";
 import { getComponentMessages } from "../i18n/componentMessages";
 import { formatDays, formatDuration } from "../i18n/formatters";
+import { statStatusMessages } from "../i18n/statStatusMessages";
+import { statValue, type StatState } from "../utils/statStatus";
 import type { PlayerData } from "../types/brawl";
 import { getPlayerIconUrl } from "../utils/brawlAssets";
 import BrawlImage from "./BrawlImage";
@@ -17,6 +19,8 @@ interface PlayerProfileProps {
   playTime: { hours: number; minutes: number };
   recentMatches?: number;
   recentWinRate?: number;
+  /** Tells a win rate that is loading or failed to load apart from one with no battles behind it. */
+  recentState?: StatState;
   actions?: ReactNode;
   actionsLabel?: string;
   locale?: Locale;
@@ -29,6 +33,7 @@ export default function PlayerProfile({
   playTime,
   recentMatches = 0,
   recentWinRate = 0,
+  recentState = recentMatches > 0 ? "value" : "none",
   actions,
   actionsLabel,
   locale = "ko",
@@ -88,8 +93,9 @@ export default function PlayerProfile({
       <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl bg-[#f5f4fa] p-3 sm:grid-cols-3 sm:p-4">
         <HeroStat numeric label={copy.currentTrophies} value={playerData.trophies.toLocaleString(numberLocales[locale])}
           icon={<StatSymbol kind="trophy" size={26} />} />
-        <HeroStat numeric label={hubCopy.recent} value={recentMatches > 0 ? `${recentWinRate}%` : "—"}
-          detail={recentMatches > 0 ? `${recentMatches.toLocaleString(numberLocales[locale])} ${hubCopy.recentCount}` : hubCopy.missing}
+        <HeroStat numeric label={hubCopy.recent} value={statValue(recentState, `${recentWinRate}%`)}
+          detail={recentState === "value" ? `${recentMatches.toLocaleString(numberLocales[locale])} ${hubCopy.recentCount}`
+            : recentState === "none" ? hubCopy.missing : statStatusMessages[locale][recentState]}
           icon={<StatSymbol kind="win" size={22} className="text-blue-600" />} />
         <div className="col-span-2 sm:col-span-1">
           <HeroStat label={copy.currentRanked}

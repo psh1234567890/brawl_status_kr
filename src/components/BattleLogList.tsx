@@ -100,9 +100,9 @@ export default function BattleLogList({
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <SummaryCell label={copy.winRate} value={`${summary.winRate}%`} detail={formatBattles(locale, summary.total)} />
+        <SummaryCell label={copy.winRate} value={summary.total > 0 ? `${summary.winRate}%` : "—"} detail={formatBattles(locale, summary.total)} />
         <SummaryCell label={copy.wins} value={formatWins(locale, summary.wins)} detail={formatLossDraw(locale, summary.defeats, summary.draws)} />
-        <SummaryCell label={copy.bestMode} value={translateModeName(summary.bestMode, locale)} detail={summary.maxModeWins > 0 ? formatWins(locale, summary.maxModeWins) : copy.notEnough} icon={<GameModeIcon mode={summary.bestMode} />} wide />
+        <SummaryCell label={copy.bestMode} value={summary.maxModeWins > 0 ? translateModeName(summary.bestMode, locale) : "—"} detail={summary.maxModeWins > 0 ? formatWins(locale, summary.maxModeWins) : copy.notEnough} icon={<GameModeIcon mode={summary.bestMode} />} wide />
       </div>
 
       <div className="mt-4 grid gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-4">

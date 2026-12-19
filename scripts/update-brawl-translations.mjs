@@ -46,6 +46,13 @@ function addTranslationAlias(record, key, value) {
   }
 }
 
+// Two variations can share one English name: "Boss Fight" is also the name of a Mega Boss variation.
+// The name belongs to the variation whose identifier spells it.
+function spellsEnglishName(identifier, englishName) {
+  const squash = (value) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return squash(identifier) === squash(englishName);
+}
+
 function sortRecord(record) {
   return Object.fromEntries(
     Object.entries(record).sort(([left], [right]) => left.localeCompare(right)),
@@ -96,6 +103,7 @@ const brawlerDict = {};
 const brawlerDescriptionDict = {};
 const brawlerImageIdByName = {};
 const skinNameById = {};
+const englishNameOwners = [];
 
 for (const mode of Object.values(modeVariations)) {
   const englishName = getTranslation(englishTexts, mode.TID, "EN");
@@ -124,6 +132,15 @@ for (const mode of Object.values(modeVariations)) {
     modeDict[modeKey] = koreanName;
   }
   modeByVariation[mode.Name] = koreanName;
+  if (englishName && spellsEnglishName(mode.Name, englishName)) {
+    englishNameOwners.push([englishName, koreanName, koreanDescription]);
+  }
+}
+for (const [englishName, koreanName, koreanDescription] of englishNameOwners) {
+  addTranslationAlias(modeDisplayDict, englishName, koreanName);
+  addTranslationAlias(modeDisplayDict, toTitleCase(englishName), koreanName);
+  addTranslationAlias(modeDescriptionDict, englishName, koreanDescription);
+  addTranslationAlias(modeDescriptionDict, toTitleCase(englishName), koreanDescription);
 }
 
 // The public battle and rotation APIs use the lower-camel-case short name.

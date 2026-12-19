@@ -43,7 +43,13 @@ export function lookupLooseName(record: Record<string, string>, name: string | n
   return lookup.get(looseKey(cleanName(name))) ?? undefined;
 }
 
-export function formatEnglishDisplayName(value: string) {
+/** The game files write a line break as the two characters `\n` and a quotation mark as `\q`. */
+export function cleanGameText(value: string) {
+  return value.replace(/\s*\\n\s*/g, " ").replace(/\\q/g, "\"").trim();
+}
+
+export function formatEnglishDisplayName(rawValue: string) {
+  const value = cleanGameText(rawValue);
   if (!value || value !== value.toUpperCase()) return value;
   if (value === "8-BIT") return value;
   return value
@@ -55,17 +61,38 @@ export function formatEnglishDisplayName(value: string) {
     .replace(/\b3v3\b/gi, "3v3");
 }
 
-export function formatLocalizedDisplayName(value: string, locale: Locale) {
+const wordKey = (word: string) => word.replace(/[^\p{L}\p{N}]/gu, "").toUpperCase();
+
+/**
+ * Turns the game's upper-case names into title case.
+ * `englishName` is the same item's English name. A word found in it is a name the translation kept
+ * (SPIKE, EL PRIMO), so it follows English rules: Turkish rules would turn its I into a dotless ı.
+ */
+export function formatLocalizedDisplayName(rawValue: string, locale: Locale, englishName?: string | null) {
+  const value = cleanGameText(rawValue);
   const localeName = numberLocales[locale];
+  if (!value || value === "8-BIT") return value;
+  const keptWords = new Set(englishName ? cleanGameText(englishName).split(/[^\p{L}\p{N}]+/u).map(wordKey) : []);
+  const rulesFor = (piece: string) => (keptWords.has(wordKey(piece)) ? "en-US" : localeName);
+  // A kept name can carry a local ending after an apostrophe: BELLENSTEIN'IN is "Bellenstein'ın".
+  const titleCase = (text: string) => text.replace(/[^\s-]+/g, word => {
+    const pieces = word.split(/(['’])/);
+    return pieces
+      .map(piece => piece.toLocaleLowerCase(rulesFor(piece)))
+      .join("")
+      .replace(/^\p{L}/u, letter => letter.toLocaleUpperCase(rulesFor(pieces[0])));
+  });
   // Team sizes such as "5x5" and "2c2" are lower case inside otherwise upper-case game names.
   const letters = value.replace(/\d\p{Ll}\d/gu, "");
-  if (!value || letters !== letters.toLocaleUpperCase(localeName)) return value;
-  if (value === "8-BIT") return value;
-  return value
-    .toLocaleLowerCase(localeName)
-    .replace(/(^|[\s-])(\p{L})/gu, (_, prefix: string, letter: string) =>
-      `${prefix}${letter.toLocaleUpperCase(localeName)}`,
-    )
-    .replace(/\b5v5\b/giu, "5v5")
-    .replace(/\b3v3\b/giu, "3v3");
+  if (letters === letters.toLocaleUpperCase(localeName)) {
+    return titleCase(value).replace(/\b5v5\b/giu, "5v5").replace(/\b3v3\b/giu, "3v3");
+  }
+
+  // A few names are upper case except for a joining word or a note: "LARRY ile LAWRIE", "MEGA BOSS İKİLİ (20 oyunculu)".
+  // A single upper-case word in an otherwise normal name is an abbreviation and stays.
+  const words = value.split(/\s+/).filter(word => /\p{L}/u.test(word));
+  const isUpperWord = (word: string) =>
+    word.replace(/[^\p{L}]/gu, "").length > 1 && word === word.toLocaleUpperCase(localeName);
+  if (words.filter(isUpperWord).length * 2 <= words.length) return value;
+  return value.replace(/\S+/g, word => (isUpperWord(word) ? titleCase(word) : word));
 }

@@ -47,6 +47,13 @@ function addAlias(record, key, value) {
   if (key && value) record[key] = value;
 }
 
+// Two variations can share one English name: "Boss Fight" is also the name of a Mega Boss variation.
+// The name belongs to the variation whose identifier spells it.
+function spellsEnglishName(identifier, englishName) {
+  const squash = (value) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return squash(identifier) === squash(englishName);
+}
+
 function sortRecord(record) {
   return Object.fromEntries(
     Object.entries(record).sort(([left], [right]) => left.localeCompare(right)),
@@ -139,6 +146,7 @@ for (const [index, [locale, , field]] of localeSources.entries()) {
   const localeAbilitiesById = {};
   const localeGearsById = {};
   const localeSkinsById = {};
+  const englishNameOwners = [];
 
   for (const mode of Object.values(modeVariations)) {
     const englishName = getTranslation(englishTexts, mode.TID, "EN");
@@ -160,10 +168,22 @@ for (const [index, [locale, , field]] of localeSources.entries()) {
     addAlias(localeModeDescriptions, modeKey, localizedDescription);
     addAlias(localeModeDescriptions, englishName, localizedDescription);
     addAlias(localeModeDescriptions, toTitleCase(englishName), localizedDescription);
+    if (spellsEnglishName(mode.Name, englishName)) {
+      englishNameOwners.push([englishName, localizedName, localizedDescription]);
+    }
+  }
+  for (const [englishName, localizedName, localizedDescription] of englishNameOwners) {
+    addAlias(localeModes, englishName, localizedName);
+    addAlias(localeModes, toTitleCase(englishName), localizedName);
+    addAlias(localeModeDescriptions, englishName, localizedDescription);
+    addAlias(localeModeDescriptions, toTitleCase(englishName), localizedDescription);
   }
 
-  for (const location of Object.values(locations)) {
-    if (location.Disabled) continue;
+  // Retired maps stay in stored battles, so they keep their names. A map still in the game wins a shared name.
+  const retiredFirst = Object.values(locations).sort(
+    (left, right) => Number(Boolean(right.Disabled)) - Number(Boolean(left.Disabled)),
+  );
+  for (const location of retiredFirst) {
     const englishName = getTranslation(englishTexts, location.TID, "EN");
     const localizedName = getTranslation(texts, location.TID, field);
     if (englishName && localizedName) localeMaps[englishName] = localizedName;

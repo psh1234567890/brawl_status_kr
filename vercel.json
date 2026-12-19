@@ -10,6 +10,10 @@
               ],
     "git":  {
                 "deploymentEnabled":  {
+                                          "develop":  false,
+                                          "codex/brawloop-ko":  false,
+                                          "codex/brawloop-core":  false,
+                                          "codex/claude-l05":  false,
                                           "codex/netlify-deploy-20261123":  false,
                                           "codex/netlify-db-preview-20261124":  false
                                       }

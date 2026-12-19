@@ -81,6 +81,6 @@ test("shows partial profile if the other side fails", async ({ page }) => {
   });
   await page.goto("/compare?a=" + alphaTag + "&b=" + betaTag);
   await expect(page.getByRole("heading", { name: "Alpha User" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Player B" }).getByRole("alert")).toContainText("503");
+  await expect(page.getByRole("region", { name: "플레이어 B", exact: true }).getByRole("alert")).toContainText("503");
   await expect(page.getByRole("region", { name: "프로필 비교" })).toHaveCount(0);
 });

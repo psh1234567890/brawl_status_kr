@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { localizedLocales, numberLocales } from "./config";
+import { locales, localizedLocales, numberLocales } from "./config";
 import { getComparisonMessages } from "./playerComparisonMessages";
 
 describe("translated comparison feature", () => {
@@ -19,5 +19,13 @@ describe("translated comparison feature", () => {
       }
     }
     expect(getComparisonMessages("ru").title).toBe("Сравнение игроков");
+  });
+
+  it("names each compared side in the reader's language", () => {
+    for (const locale of locales) {
+      expect(getComparisonMessages(locale).playerLabel.match(/\{side\}/g), locale).toHaveLength(1);
+    }
+    expect(getComparisonMessages("ko").playerLabel.replace("{side}", "A")).toBe("플레이어 A");
+    expect(getComparisonMessages("de").playerLabel.replace("{side}", "B")).toBe("Spieler B");
   });
 });

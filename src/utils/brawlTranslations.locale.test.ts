@@ -5,6 +5,7 @@ import {
   translateBrawlerName,
   translateGearName,
   translateMapName,
+  translateModeDescription,
   translateModeName,
   translateSkinName,
 } from "./brawlTranslations";
@@ -48,6 +49,37 @@ describe("localized Brawl game names", () => {
     expect(translateMapName("Ring Of Fire", "ru")).toBe("Огненное кольцо");
     expect(translateMapName("Dont Turn Around", "ko")).toBe("돌아보지 마");
     expect(translateMapName("Belles Rock", "ko")).toBe("벨스 락");
+    expect(translateMapName("Belle's Rock", "ko")).toBe("벨스 락");
+  });
+
+  it("shows every API spelling of 2v2 Hot Zone in Korean", () => {
+    for (const mode of ["hotZone2v2", "HotZone2v2", "Hot Zone 2v2", "HOT ZONE 2V2"]) {
+      expect(translateModeName(mode, "ko"), mode).toBe("2대2 핫 존");
+      expect(translateModeDescription(mode, "fallback", "ko"), mode).toBe("모든 거점을 점령하세요!");
+    }
+  });
+
+  it("keeps 2v2 Hot Zone localized by its display name in other languages", () => {
+    expect(translateModeName("Hot Zone 2v2", "ja")).toBe("2対2ホットゾーン");
+    expect(translateModeName("Hot Zone 2v2", "de")).toBe("Duo-Hotzone");
+    expect(translateModeDescription("Hot Zone 2v2", "fallback", "de")).toBe("Nimm alle Hotzones ein!");
+  });
+
+  it("uses the corrected Angelo skin names by ID and by fallback name", () => {
+    expect(translateSkinName(29001458, "InsectManBrawlentineChroma1", "ko")).toBe("브롤렌타인 아도니스 안젤로");
+    expect(translateSkinName(29001459, "InsectManBrawlentineChroma2", "ko")).toBe("브롤렌타인 매력만점 안젤로");
+    expect(translateSkinName(undefined, "InsectManBrawlentineChroma1", "ko")).toBe("브롤렌타인 아도니스 안젤로");
+    expect(translateSkinName(undefined, "InsectManBrawlentineChroma2", "ko")).toBe("브롤렌타인 매력만점 안젤로");
+    expect(translateSkinName(29001458, "InsectManBrawlentineChroma1", "ja")).toBe("バレンタインアドニス アンジェロ");
+  });
+
+  it("returns unknown names unchanged and missing names as empty text", () => {
+    for (const locale of ["ko", "en", "ja", "de"] as const) {
+      expect(translateMapName("Player Made Map 42", locale)).toBe("Player Made Map 42");
+      expect(translateModeName("futureMode9", locale)).toBe("futureMode9");
+      expect(translateMapName(null, locale)).toBe("");
+      expect(translateModeName(undefined, locale)).toBe("");
+    }
   });
 
   it("uses official descriptions, abilities, and skins for catalog pages", () => {

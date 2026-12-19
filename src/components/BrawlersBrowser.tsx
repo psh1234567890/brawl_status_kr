@@ -2,6 +2,7 @@
 
 import Link from "./AppLink";
 import { useMemo, useState } from "react";
+import { useEarlyInput } from "../hooks/useEarlyInput";
 import { localizedHref, numberLocales, type Locale } from "../i18n/config";
 import { getCatalogPageMessages } from "../i18n/catalogPageMessages";
 import {
@@ -38,6 +39,7 @@ export default function BrawlersBrowser({
   const browserCopy = getBrawlerBrowserMessages(locale);
   const catalogCopy = getCatalogPageMessages(locale).brawlers.list;
   const [query, setQuery] = useState("");
+  const searchField = useEarlyInput(query, setQuery);
   const [rarity, setRarity] = useState("");
   const [className, setClassName] = useState("");
 
@@ -89,6 +91,7 @@ export default function BrawlersBrowser({
         </label>
         <input
           id="brawler-search"
+          ref={searchField}
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}

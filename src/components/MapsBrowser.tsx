@@ -2,6 +2,7 @@
 
 import Link from "./AppLink";
 import { useMemo, useState } from "react";
+import { useEarlyInput } from "../hooks/useEarlyInput";
 import { localizedHref, numberLocales, type Locale } from "../i18n/config";
 import { getCatalogPageMessages } from "../i18n/catalogPageMessages";
 import {
@@ -70,6 +71,8 @@ export default function MapsBrowser({
     setVisibleCount(PAGE_SIZE);
   }
 
+  const searchField = useEarlyInput(query, updateQuery);
+
   function updateMode(value: string) {
     setMode(value);
     setVisibleCount(PAGE_SIZE);
@@ -83,6 +86,7 @@ export default function MapsBrowser({
         </label>
         <input
           id="map-search"
+          ref={searchField}
           type="search"
           value={query}
           onChange={(event) => updateQuery(event.target.value)}

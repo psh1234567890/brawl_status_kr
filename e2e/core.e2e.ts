@@ -3,7 +3,9 @@ import { getAccountMessages } from "../src/i18n/accountMessages";
 import { locales, localizedHref } from "../src/i18n/config";
 import { getMessages } from "../src/i18n/messages";
 
-test("secondary home and footer navigation still works without speculative route requests", async ({ page, context }) => {
+test("secondary home and footer navigation still works without speculative route requests", async ({ page, context, baseURL }) => {
+  // The other-engine run reaches the same server through a different local port.
+  const appOrigin = new URL(baseURL as string).origin;
   await context.addCookies([{ name: "brawl-locale", value: "ko", url: "http://localhost:3020" }]);
   const speculative: string[] = [];
   const paths = new Set(["/status", "/contact"]);
@@ -13,7 +15,7 @@ test("secondary home and footer navigation still works without speculative route
   });
   await page.route("**/*", async route => {
     const url = new URL(route.request().url());
-    if (url.origin !== "http://localhost:3020") return route.abort();
+    if (url.origin !== appOrigin) return route.abort();
     if (url.pathname === "/api/account") return route.fulfill({ json: { state: "guest", syncEnabled: false } });
     if (url.pathname === "/api/events") return route.fulfill({ json: { active: [], upcoming: [], fetchedAt: new Date().toISOString() } });
     if (url.pathname.startsWith("/api/")) return route.fulfill({ status: 204 });
@@ -32,7 +34,9 @@ test("secondary home and footer navigation still works without speculative route
   await expect(page).toHaveURL(/\/contact$/);
 });
 
-test("privacy rights and community report link are visible without the heavy body font", async ({ page, context }) => {
+test("privacy rights and community report link are visible without the heavy body font", async ({ page, context, baseURL }) => {
+  // The other-engine run reaches the same server through a different local port.
+  const appOrigin = new URL(baseURL as string).origin;
   await context.addCookies([{ name: "brawl-locale", value: "ko", url: "http://localhost:3020" }]);
   const fontRequests: string[] = [];
   page.on("request", request => {
@@ -40,7 +44,7 @@ test("privacy rights and community report link are visible without the heavy bod
   });
   await page.route("**/*", async route => {
     const url = new URL(route.request().url());
-    if (url.origin !== "http://localhost:3020") return route.abort();
+    if (url.origin !== appOrigin) return route.abort();
     if (url.pathname === "/api/account") return route.fulfill({ json: { state: "guest", syncEnabled: false } });
     if (url.pathname === "/api/community/posts") return route.fulfill({ json: { posts: [], hasMore: false } });
     if (url.pathname.startsWith("/api/")) return route.fulfill({ status: 204 });

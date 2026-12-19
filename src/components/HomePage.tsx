@@ -10,6 +10,7 @@ import { profileReturnMessages } from "../i18n/profileReturnMessages";
 import MyTagSearchButton from "../components/account/MyTagSearchButton";
 import StatSymbol from "../components/StatSymbol";
 import PlayerProfile from "../components/PlayerProfile";
+import { useEarlyInput } from "../hooks/useEarlyInput";
 import { usePlayerSearch } from "../hooks/usePlayerSearch";
 import { localizedHref, numberLocales, type Locale } from "../i18n/config";
 import {
@@ -73,6 +74,7 @@ export default function Home({ locale, catalog }: { locale: Locale; catalog: Cat
   const brand = getBrandMessages(locale);
   const actionCopy = profileHubMessages[locale];
   const search = usePlayerSearch(locale);
+  const tagField = useEarlyInput(search.tag, search.setTag);
   const [activePanel, setActivePanel] = useState<ResultPanel>("overview");
   const [selectedBrawler, setSelectedBrawler] = useState<Brawler | null>(null);
   const [selectedBattle, setSelectedBattle] = useState<BattleLogItem | null>(null);
@@ -203,7 +205,8 @@ export default function Home({ locale, catalog }: { locale: Locale; catalog: Cat
             {!search.playerData && <><h1 className={brandStyles.multiline}>{brand.hero}</h1><p className={brandStyles.heroIntro}>{brand.intro}</p></>}
             <form className={brandStyles.searchForm} onSubmit={(event) => { event.preventDefault(); runSearch(); }}>
               <SearchIcon />
-              <input value={search.tag} onChange={(event) => search.setTag(event.target.value)} placeholder={copy.home.playerTagPlaceholder} aria-label={copy.home.playerTag} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={16} />
+              {/* The name matches the shared-link parameter, so submitting before the scripts load opens the same search. */}
+              <input ref={tagField} name="tag" value={search.tag} onChange={(event) => search.setTag(event.target.value)} placeholder={copy.home.playerTagPlaceholder} aria-label={copy.home.playerTag} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={16} />
               <button type="submit" disabled={search.loading}>{search.loading ? copy.home.searching : copy.home.search}<BrandArrow /></button>
             </form>
             <MyTagSearchButton locale={locale} loading={search.loading} onSearch={runSearch} />

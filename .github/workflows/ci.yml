@@ -113,6 +113,16 @@ jobs:
           CI: "1"
           MINIGAMES_E2E_FIXTURES: "1"
 
+      - name: Admin, mobile, privacy and remaining public end-to-end tests
+        run: >-
+          npx playwright test
+          e2e/admin-api-performance.e2e.ts e2e/admin-navigation.e2e.ts e2e/admin-usage.e2e.ts
+          e2e/comparison-minigames.e2e.ts e2e/international-seo.e2e.ts e2e/mobile-layout.e2e.ts
+          e2e/privacy-analytics-optout.e2e.ts e2e/progressive-search.e2e.ts e2e/skin-fallback.e2e.ts
+        env:
+          CI: "1"
+          MINIGAMES_E2E_FIXTURES: "1"
+
       - name: Account and auth end-to-end tests
         run: npx playwright test e2e/account.e2e.ts e2e/auth.e2e.ts e2e/community.e2e.ts
         env:

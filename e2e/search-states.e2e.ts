@@ -1,13 +1,10 @@
+import { pixel } from "./fixtures/pixel";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 // Synthetic players only. The battle log and the stored summary load after the profile,
 // so each test controls when and how those two requests answer.
 const tagA = "9C82J8YPP";
 const tagB = "2PYLQ";
-const pixel = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
-  "base64",
-);
 
 type Handler = (route: Route, tag: string) => Promise<unknown> | unknown;
 type Result = "victory" | "defeat";

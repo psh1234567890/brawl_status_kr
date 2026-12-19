@@ -1,11 +1,10 @@
+import { pixel } from "./fixtures/pixel";
 import { expect, test, type Page } from "@playwright/test";
 import { locales, localizedHref } from "../src/i18n/config";
 import { getMinigameMessages } from "../src/i18n/minigameMessages";
 import { brawlerQuizGuideMessages } from "../src/i18n/minigames/brawlerQuizGuideMessages";
 
 test.use({ locale: "ko-KR" });
-
-const onePixelPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/TioAAAAASUVORK5CYII=", "base64");
 
 async function stabilizeRandom(page: Page) {
   await page.addInitScript(() => { Math.random = () => 0; });
@@ -20,14 +19,14 @@ async function mockBrawlifyImages(page: Page, failFirstImage = false) {
       failed = true;
       return route.abort("failed");
     }
-    return route.fulfill({ status: 200, contentType: "image/png", body: onePixelPng });
+    return route.fulfill({ status: 200, contentType: "image/png", body: pixel });
   });
   await page.route("https://cdn.brawlify.com/**", async (route) => {
     if (failFirstImage && !failed) {
       failed = true;
       return route.abort("failed");
     }
-    return route.fulfill({ status: 200, contentType: "image/png", body: onePixelPng });
+    return route.fulfill({ status: 200, contentType: "image/png", body: pixel });
   });
 }
 

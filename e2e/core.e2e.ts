@@ -1,3 +1,4 @@
+import { pixel } from "./fixtures/pixel";
 import { expect, test } from "@playwright/test";
 import { getAccountMessages } from "../src/i18n/accountMessages";
 import { locales, localizedHref } from "../src/i18n/config";
@@ -546,7 +547,7 @@ for (const allImagesFail of [false, true]) {
     await page.route("https://cdn.brawlify.com/brawlers/**", route => route.fulfill({ status: 404 }));
     await page.route("https://cdn.brawlify.com/profile-icons/regular/**", route => allImagesFail
       ? route.fulfill({ status: 404 })
-      : route.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64") }));
+      : route.fulfill({ contentType: "image/png", body: pixel }));
     await page.goto("/brawlers");
     await page.getByRole("searchbox", { name: "브롤러 이름 검색" }).fill("shelly");
     const card = page.locator("article").filter({ has: page.getByRole("heading", { name: "쉘리", exact: true }) });

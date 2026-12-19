@@ -1,3 +1,4 @@
+import { pixel } from "./fixtures/pixel";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { accountDashboardMessages } from "../src/i18n/accountDashboardMessages";
 import { localizedHref, locales } from "../src/i18n/config";
@@ -14,10 +15,6 @@ const longMap = "Q".repeat(40);
 const fullName = "가나다라마바사아자차카타파하거";
 const wideName = "W".repeat(15);
 const modeIcon = 'img[src*="/game-modes/"]';
-const pixel = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
-  "base64",
-);
 
 test.beforeEach(async ({ context, page }) => {
   await context.addCookies([{ name: "brawl-locale", value: "ko", url: "http://localhost:3020" }]);

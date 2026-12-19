@@ -44,8 +44,15 @@ export default function PlayerComparison({ locale = "ko", initialA = "", initial
   const [copied, setCopied] = useState(false);
   const request = useRef<AbortController | null>(null);
   const requestId = useRef(0);
-  const fieldA = useEarlyInput(tagA, setTagA);
-  const fieldB = useEarlyInput(tagB, setTagB);
+  const editedBeforeMount = useRef(false);
+  const fieldA = useEarlyInput(tagA, entered => {
+    editedBeforeMount.current = true;
+    setTagA(entered);
+  });
+  const fieldB = useEarlyInput(tagB, entered => {
+    editedBeforeMount.current = true;
+    setTagB(entered);
+  });
 
   const search = useCallback((a: string, b: string) => {
     request.current?.abort();
@@ -88,7 +95,11 @@ export default function PlayerComparison({ locale = "ko", initialA = "", initial
     let disposed = false;
     const sequenceRef = requestId;
     const activeRequestRef = request;
-    if (validatedComparisonTags(initialA, initialB)) {
+    // An edited shared link is a draft. Wait for submit instead of restoring
+    // the original pair. Future URL changes should still start comparisons.
+    const keepDraft = editedBeforeMount.current;
+    editedBeforeMount.current = false;
+    if (!keepDraft && validatedComparisonTags(initialA, initialB)) {
       queueMicrotask(() => { if (!disposed) search(initialA, initialB); });
     }
     return () => {

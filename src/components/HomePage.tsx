@@ -80,6 +80,7 @@ export default function Home({ locale, catalog }: { locale: Locale; catalog: Cat
   const [selectedBattle, setSelectedBattle] = useState<BattleLogItem | null>(null);
   const [shareFeedback, setShareFeedback] = useState<"idle" | "copied" | "failed">("idle");
   const activeTag = useRef("");
+  const initialUrlRead = useRef(false);
   const profileSnapshot = useSyncExternalStore(subscribePublicProfiles, publicProfileSnapshot, () => "[]");
   const savedProfiles = useMemo(() => parsePublicProfiles(profileSnapshot), [profileSnapshot]);
   const cachedProfile = savedProfiles.find(item => item.tag === normalizePlayerTag(search.playerData?.tag ?? ""));
@@ -151,9 +152,14 @@ export default function Home({ locale, catalog }: { locale: Locale; catalog: Cat
   }
 
   function syncSearchFromUrl(fromUrl: string) {
+    // The URL observer can mount before or after the input adoption effect.
+    // Preserve an early edit only on entry, never during Back or Forward.
     const nextTag = normalizePlayerTag(fromUrl);
+    const isFirstRead = !initialUrlRead.current;
+    initialUrlRead.current = true;
     if (activeTag.current === nextTag) return;
     activeTag.current = nextTag;
+    if (isFirstRead && tagField.current?.value) return;
     resetResultPanels();
     if (!isValidPlayerTag(nextTag)) {
       search.resetSearch();

@@ -1,13 +1,10 @@
+import { pixel } from "./fixtures/pixel";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // On a slow connection the page is readable before its scripts have loaded. Each test holds the
 // scripts back, uses a control in that state, then lets the scripts load. Synthetic players only.
 const alphaTag = "9C82J8YPP";
 const betaTag = "2PY";
-const pixel = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
-  "base64",
-);
 
 test.beforeEach(async ({ context, page }) => {
   await context.addCookies([{ name: "brawl-locale", value: "ko", url: "http://localhost:3020" }]);
@@ -22,6 +19,30 @@ test.beforeEach(async ({ context, page }) => {
     return route.fulfill({ json: player(tag) });
   });
 });
+
+for (const comparison of [true, false]) {
+  test(`an early edit wins over a shared ${comparison ? "comparison" : "profile"} link`, async ({ page }) => {
+    const scripts = await holdScripts(page);
+    const edited = "88PY2";
+    const lookedUp: string[] = [];
+    page.on("request", request => {
+      const url = new URL(request.url());
+      if (url.pathname === "/api/player") lookedUp.push(url.searchParams.get("tag") ?? "");
+    });
+    await page.goto(comparison ? `/compare?a=${alphaTag}&b=${betaTag}` : `/?tag=${alphaTag}`, { waitUntil: "commit" });
+    const field = page.getByRole("textbox", { name: comparison ? "플레이어 A 태그" : "플레이어 태그" });
+    await field.fill(edited);
+    expect(await isInteractive(field)).toBe(false);
+    scripts.release();
+    await waitUntilInteractive(field);
+    await expect(field).toHaveValue(edited);
+    expect(lookedUp).toEqual([]);
+    await field.press("Enter");
+    await expect(page.getByRole("heading", { name: "Player " + edited })).toBeVisible();
+    if (comparison) await expect(page.getByRole("heading", { name: "Player " + betaTag })).toBeVisible();
+    expect(lookedUp).not.toContain(alphaTag);
+  });
+}
 
 test.describe("comparison tags", () => {
   test("both tags typed before the scripts load are the ones compared", async ({ page }) => {

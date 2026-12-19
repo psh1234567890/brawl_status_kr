@@ -29,12 +29,14 @@ test("meta dashboard keeps branded controls usable across phone and desktop widt
 
     const selectedMode = page.getByRole("button", { name: "젬 그랩", exact: true });
     await expect(selectedMode).toHaveAttribute("aria-pressed", "true");
-    expect((await selectedMode.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    // Firefox can report 43.99994 for a 44px box when subtracting screen coordinates.
+    const targetHeight = (element: Element) => Number(element.getBoundingClientRect().height.toFixed(3));
+    expect(await selectedMode.evaluate(targetHeight)).toBeGreaterThanOrEqual(44);
 
     for (const name of ["최소 표본", "표본 규모", "정렬"]) {
       const control = page.getByRole("combobox", { name, exact: true });
       await expect(control).toBeVisible();
-      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      expect(await control.evaluate(targetHeight)).toBeGreaterThanOrEqual(44);
     }
 
     await expect(page.getByText("쉘리", { exact: true })).toBeVisible();

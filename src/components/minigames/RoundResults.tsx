@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../AppLink";
 import { useEffect, useRef } from "react";
 import type { Locale } from "../../i18n/config";
 import { localizedHref } from "../../i18n/config";

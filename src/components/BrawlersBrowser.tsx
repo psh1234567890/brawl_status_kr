@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./AppLink";
 import { useMemo, useState } from "react";
 import { localizedHref, numberLocales, type Locale } from "../i18n/config";
 import { getCatalogPageMessages } from "../i18n/catalogPageMessages";

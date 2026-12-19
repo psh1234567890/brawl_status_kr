@@ -1,4 +1,5 @@
 import { isUsageOptedOutCookie } from "./analyticsOptOut";
+import { isAutomatedVisitor } from "./automatedAgent";
 import type { ClientUsageKind } from "./usageEvents";
 import { advanceProductSession, PRODUCT_SESSION_KEY, type ProductAction, type ProductKind } from "./productFunnel";
 
@@ -37,6 +38,8 @@ export function sendUsageEvents(events: ClientUsageKind[]) {
 
 function postUsageEvents(events: ClientUsageKind[]) {
   if (typeof window === "undefined" || isUsageOptedOutCookie(document.cookie)) return;
+  // A crawler that runs the page is not a visit, and its request would only be turned away by the server.
+  if (isAutomatedVisitor()) return;
   const unique = [...new Set(events)];
   if (!unique.length) return;
   void fetch("/api/usage/event", {

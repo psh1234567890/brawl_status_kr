@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "../AppLink";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { accountDashboardMessages } from "../../i18n/accountDashboardMessages";
 import { localizedHref, numberLocales, type Locale } from "../../i18n/config";

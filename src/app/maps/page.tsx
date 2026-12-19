@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "../../components/AppLink";
 import MapsBrowser from "../../components/MapsBrowser";
 import PortalLayout, { StatPill } from "../../components/PortalLayout";
 import { localeAlternates, numberLocales, localizedHref, type Locale } from "../../i18n/config";

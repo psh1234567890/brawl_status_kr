@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../AppLink";
 import PortalLayout from "../PortalLayout";
 import { localizedHref, type Locale } from "../../i18n/config";
 import { getMinigameMessages } from "../../i18n/minigameMessages";

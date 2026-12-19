@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./AppLink";
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 import type { PlayerData } from "../types/brawl";
 import { localizedHref, numberLocales, type Locale } from "../i18n/config";

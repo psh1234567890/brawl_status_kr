@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "../../components/AppLink";
 import PortalLayout from "../../components/PortalLayout";
 import { localeAlternates, localizedHref, type Locale } from "../../i18n/config";
 import { getMinigameMessages } from "../../i18n/minigameMessages";

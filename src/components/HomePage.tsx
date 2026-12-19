@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import Link from "./AppLink";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { sendUsageEvent } from "../utils/clientUsage";

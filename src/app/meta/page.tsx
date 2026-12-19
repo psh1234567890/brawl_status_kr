@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "../../components/AppLink";
 import { useSearchParams } from "next/navigation";
 import BrawlImage from "../../components/BrawlImage";
 import GameModeIcon from "../../components/GameModeIcon";

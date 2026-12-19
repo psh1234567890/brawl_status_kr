@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "../AppLink";
 import { localizedHref, numberLocales, type Locale } from "../../i18n/config";
 import { getMinigameMessages } from "../../i18n/minigameMessages";
 import type { PersonalBestRecord } from "../../utils/minigames/personalBest";

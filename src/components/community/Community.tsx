@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "../AppLink";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { useAccount } from "../../hooks/useAccount";

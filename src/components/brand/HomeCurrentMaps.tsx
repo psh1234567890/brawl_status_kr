@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "../AppLink";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { localizedHref, numberLocales, type Locale } from "../../i18n/config";
 import { eventRotationMessages } from "../../i18n/eventRotationMessages";

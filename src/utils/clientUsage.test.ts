@@ -28,6 +28,14 @@ describe("product analytics transport", () => {
     trackProductAction("search"); sendUsageEvents(["page_view"]);
     expect(post).not.toHaveBeenCalled(); expect(values.size).toBe(0);
   });
+  it("sends nothing on behalf of a crawler that runs the page", () => {
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (compatible; meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler))" });
+    sendUsageEvents(["page_view", "visit_session"]); trackProductAction("search");
+    expect(post).not.toHaveBeenCalled();
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36" });
+    sendUsageEvents(["page_view"]);
+    expect(post).toHaveBeenCalledOnce();
+  });
   it("keeps basic PV counting but does not guess sessions when storage is blocked", () => {
     vi.stubGlobal("localStorage", { getItem: () => { throw new Error("Blocked"); } });
     sendUsageEvents(["page_view"]); trackProductAction("search");

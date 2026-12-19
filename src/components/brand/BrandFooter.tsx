@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../AppLink";
 import { localizedHref, type Locale } from "../../i18n/config";
 import { getMessages } from "../../i18n/messages";
 import styles from "./brand.module.css";

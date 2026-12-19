@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./AppLink";
 import { useEffect, useState } from "react";
 import BrandHeader from "./brand/BrandHeader";
 import BrandFooter from "./brand/BrandFooter";

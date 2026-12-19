@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "../AppLink";
 import BrawlImage from "../BrawlImage";
 import { useAccount } from "../../hooks/useAccount";
 import { localizedHref, type Locale } from "../../i18n/config";

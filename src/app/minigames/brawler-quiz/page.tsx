@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "../../../components/AppLink";
 import BrawlerNameQuiz from "../../../components/minigames/BrawlerNameQuiz";
 import PortalLayout from "../../../components/PortalLayout";
 import { localizedHref, type Locale } from "../../../i18n/config";

@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "../AppLink";
 import { localizedHref, type Locale } from "../../i18n/config";
 import { getMessages } from "../../i18n/messages";
 import { getMinigameMessages } from "../../i18n/minigameMessages";

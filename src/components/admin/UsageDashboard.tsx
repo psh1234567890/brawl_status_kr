@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "../AppLink";
 import { useEffect, useState } from "react";
 import { browserReturnShare, countryShare, searchSuccessRate } from "../../utils/adminUsageMetrics";
 import type { EngagementCounts } from "../../utils/usageEvents";

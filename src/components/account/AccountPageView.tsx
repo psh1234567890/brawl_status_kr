@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "../AppLink";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   getAccountDeletionMessages,

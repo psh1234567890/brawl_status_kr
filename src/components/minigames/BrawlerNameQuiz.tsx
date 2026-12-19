@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "../AppLink";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import BrawlImage from "../BrawlImage";
 import GameSetup from "./GameSetup";

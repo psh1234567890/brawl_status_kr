@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./AppLink";
 import type { Locale } from "../i18n/config";
 import { localizedHref } from "../i18n/config";
 import { searchTagNoticeMessages } from "../i18n/searchTagNoticeMessages";

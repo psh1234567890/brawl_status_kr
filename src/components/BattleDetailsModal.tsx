@@ -195,12 +195,12 @@ function PlayerCard({
           <p className="text-xs font-bold text-slate-500">{displayName}</p>
         </div>
       </div>
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <span className="inline-flex min-w-0 items-center gap-1 text-xs font-black text-slate-500">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-black text-slate-500">
           {ranked ? copy.ranked : (
             <>
               <StatSymbol kind="trophy" size={13} />
-              <span className="truncate">{brawler.trophies ?? 0} {copy.trophies}</span>
+              <span>{brawler.trophies ?? 0} {copy.trophies}</span>
             </>
           )}
         </span>

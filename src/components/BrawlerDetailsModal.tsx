@@ -91,12 +91,12 @@ export default function BrawlerDetailsModal({
             className="h-20 w-20 shrink-0 rounded-xl border border-slate-200 bg-slate-50 object-cover sm:h-24 sm:w-24"
           />
           <div className="min-w-0">
-            <h2 id="brawler-dialog-title" className="truncate text-2xl font-black text-slate-950 sm:text-3xl">
+            <h2 id="brawler-dialog-title" className="text-2xl font-black text-slate-950 [overflow-wrap:anywhere] sm:text-3xl">
               {displayName}
             </h2>
-            <p className="mt-1 flex items-center gap-1 text-sm font-bold text-slate-500">
-              <StatSymbol kind="trophy" size={15} />
-              <span className="truncate">{formatCurrentBrawlerLine(locale, brawler.trophies.toLocaleString(numberLocales[locale]), brawler.power)}</span>
+            <p className="mt-1 flex items-start gap-1 text-sm font-bold text-slate-500">
+              <StatSymbol kind="trophy" size={15} className="mt-0.5" />
+              <span className="min-w-0 [overflow-wrap:anywhere] [word-break:keep-all]">{formatCurrentBrawlerLine(locale, brawler.trophies.toLocaleString(numberLocales[locale]), brawler.power)}</span>
             </p>
           </div>
         </div>
@@ -128,7 +128,7 @@ export default function BrawlerDetailsModal({
                   title={copy.skinImageFallback}
                 />
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-black text-slate-900">
+                  <p className="text-sm font-black text-slate-900 [overflow-wrap:anywhere]">
                     {brawler.skin
                       ? translateSkinName(brawler.skin.id, brawler.skin.name, locale)
                       : copy.defaultSkin}
@@ -348,7 +348,7 @@ function MiniMetric({ label, value, icon }: { label: string; value: string; icon
   return (
     <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
       <p className="text-xs font-black text-slate-500">{label}</p>
-      <p className="mt-1 flex items-center gap-1.5 truncate text-lg font-black text-slate-950"><StatSymbol kind={icon} size={17} className="text-blue-600" />{value}</p>
+      <p className="mt-1 flex min-w-0 items-center gap-1.5 text-lg font-black text-slate-950"><StatSymbol kind={icon} size={17} className="text-blue-600" /><span className="min-w-0 [overflow-wrap:anywhere]">{value}</span></p>
     </div>
   );
 }
@@ -404,7 +404,7 @@ function AbilityGroup({
                     <StatSymbol kind="hyper" size={25} />
                   </span>
                 )}
-                <span className="min-w-0 truncate text-sm font-black text-slate-800">
+                <span className="min-w-0 text-sm font-black text-slate-800 [overflow-wrap:anywhere]">
                   {translateAbilityName(ability.id, ability.name, locale)}
                 </span>
               </div>
@@ -437,7 +437,7 @@ function GearGroup({ brawler, locale }: { brawler: Brawler; locale: Locale }) {
                 fallbackText="G"
                 className="h-9 w-9 shrink-0 rounded-lg bg-slate-100"
               />
-              <span className="min-w-0 truncate text-sm font-black text-slate-800">
+              <span className="min-w-0 text-sm font-black text-slate-800 [overflow-wrap:anywhere]">
                 {translateGearName(gear.id, gear.name, locale)}
               </span>
             </div>

@@ -99,10 +99,10 @@ export default function BattleLogList({
         </span>
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-2">
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
         <SummaryCell label={copy.winRate} value={`${summary.winRate}%`} detail={formatBattles(locale, summary.total)} />
         <SummaryCell label={copy.wins} value={formatWins(locale, summary.wins)} detail={formatLossDraw(locale, summary.defeats, summary.draws)} />
-        <SummaryCell label={copy.bestMode} value={translateModeName(summary.bestMode, locale)} detail={summary.maxModeWins > 0 ? formatWins(locale, summary.maxModeWins) : copy.notEnough} icon={<GameModeIcon mode={summary.bestMode} />} />
+        <SummaryCell label={copy.bestMode} value={translateModeName(summary.bestMode, locale)} detail={summary.maxModeWins > 0 ? formatWins(locale, summary.maxModeWins) : copy.notEnough} icon={<GameModeIcon mode={summary.bestMode} />} wide />
       </div>
 
       <div className="mt-4 grid gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -194,14 +194,16 @@ function SummaryCell({
   value,
   detail,
   icon,
+  wide = false,
 }: {
   label: string;
   value: string;
   detail: string;
   icon?: ReactNode;
+  wide?: boolean;
 }) {
   return (
-    <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3">
+    <div className={`min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3 ${wide ? "col-span-2 sm:col-span-1" : ""}`}>
       <p className="text-xs font-black text-slate-500 [overflow-wrap:anywhere]">{label}</p>
       <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
         {icon}

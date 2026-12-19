@@ -105,12 +105,12 @@ function BucketList({
       {rows.length ? (
         <div className="flex flex-col gap-2">
           {rows.map((row) => (
-            <div key={row.name} className="flex min-w-0 items-center justify-between gap-3 rounded-lg bg-slate-50 p-3">
+            <div key={row.name} className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-slate-50 p-3">
               <span className="flex min-w-0 items-center gap-2 text-sm font-black text-slate-800">
                 {showModeIcon ? <GameModeIcon mode={row.name} size={20} /> : null}
-                <span className="min-w-0 truncate">{translate(row.name)}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{translate(row.name)}</span>
               </span>
-              <span className="shrink-0 text-xs font-bold text-blue-700">
+              <span className="ml-auto shrink-0 text-xs font-bold text-blue-700">
                 {row.winRate}% · {formatBattles(locale, row.plays)} · {row.trophyDelta > 0 ? "+" : ""}{row.trophyDelta}
               </span>
             </div>

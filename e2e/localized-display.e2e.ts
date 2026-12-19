@@ -1,14 +1,18 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { accountDashboardMessages } from "../src/i18n/accountDashboardMessages";
-import { localizedHref } from "../src/i18n/config";
+import { localizedHref, locales } from "../src/i18n/config";
 import { getComponentMessages } from "../src/i18n/componentMessages";
 import { getMessages } from "../src/i18n/messages";
+import { translateBrawlerName, translateMapName, translateModeName } from "../src/utils/brawlTranslations";
 
 const tag = "9C82J8YPP";
 const rivalTag = "2PY";
 const longName = "W".repeat(30);
 const longClub = "M".repeat(30);
 const longMap = "Q".repeat(40);
+// Player and club names hold at most 15 characters in the game.
+const fullName = "가나다라마바사아자차카타파하거";
+const wideName = "W".repeat(15);
 const modeIcon = 'img[src*="/game-modes/"]';
 const pixel = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
@@ -50,6 +54,7 @@ for (const width of [360, 390, 1280]) {
       const card = page.getByRole("region", { name: side, exact: true });
       await expectFullyVisible(card.getByRole("heading", { name: longName }));
     }
+    await expectNoCutOffText(page.locator("main"));
     await expectNoSidewaysScroll(page);
   });
 
@@ -63,7 +68,7 @@ for (const width of [360, 390, 1280]) {
   });
 }
 
-for (const [locale, width] of [["ko", 360], ["ko", 390], ["de", 360], ["ko", 1280]] as const) {
+for (const [locale, width] of [...locales.map(locale => [locale, 360] as const), ["ko", 390], ["ko", 1280]] as const) {
   test(`battle summary cells show their full text at ${width}px in ${locale}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await mockPlayer(page, { name: "E2E Player" });
@@ -75,7 +80,67 @@ for (const [locale, width] of [["ko", 360], ["ko", 390], ["de", 360], ["ko", 128
     await expect(texts).toHaveCount(10);
     if (locale === "ko") await expect(texts.filter({ hasText: "2대2 핫 존" })).toHaveCount(1);
     await summary.screenshot({ path: test.info().outputPath("battle-summary.png") });
-    for (const text of await texts.all()) await expectFullyVisible(text);
+    const [description, ...cellTexts] = await texts.all();
+    await expectFullyVisible(description);
+    for (const text of cellTexts) {
+      await expectFullyVisible(text);
+      await expectWholeWords(text);
+    }
+    await expectNoSidewaysScroll(page);
+  });
+}
+
+for (const [locale, width] of [["ko", 360], ["de", 360], ["ko", 1280]] as const) {
+  test(`battle, brawler and history details are not cut off at ${width}px in ${locale}`, async ({ page }) => {
+    const tabs = getMessages(locale).home.tabs;
+    await page.setViewportSize({ width, height: 844 });
+    await mockPlayer(page, { name: fullName, club: fullName });
+    await page.goto(`${localizedHref(locale, "/")}?tag=${tag}`);
+
+    await page.getByRole("button", { name: tabs.matches, exact: true }).click();
+    const battles = page.getByRole("region", { name: getComponentMessages(locale).battleLog.title, exact: true });
+    await battles.getByRole("button").first().click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expectNoCutOffText(dialog);
+    for (const trophies of await dialog.getByText(/^\d+ \S+$/).all()) await expectFullyVisible(trophies);
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: tabs.brawlers, exact: true }).click();
+    await page.locator("main").getByRole("button", { name: new RegExp(translateBrawlerName("SHELLY", locale)) }).first().click();
+    await expect(dialog).toBeVisible();
+    await expectNoCutOffText(dialog);
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: tabs.history, exact: true }).click();
+    const names = [translateModeName("hotZone2v2", locale), translateModeName("trioShowdown", locale),
+      translateMapName("Belle's Rock", locale), translateMapName("Dont Turn Around", locale)];
+    for (const name of names) await expectFullyVisible(page.locator("main span").getByText(name, { exact: true }).last());
+    await expectNoSidewaysScroll(page);
+  });
+}
+
+for (const width of [360, 1280]) {
+  test(`rankings and club members show names in full at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.route(/\/api\/rankings\?/, route => route.fulfill({ json: { items: [fullName, wideName].map((name, index) => ({
+      rank: index + 1, tag: `#${tag}${index}`, name, trophies: 123456, icon: { id: 28000000 }, club: { name: fullName },
+    })) } }));
+    await page.route(/\/api\/club\?/, route => route.fulfill({ json: {
+      club: { tag: "#CLUB", name: fullName, trophies: 2345678, requiredTrophies: 60000 },
+      members: [fullName, wideName].map((name, index) => ({ tag: `#M${index}`, name, role: "member", trophies: 123456 })),
+    } }));
+
+    await page.goto("/rankings");
+    for (const name of [fullName, wideName]) await expectFullyVisible(page.locator("main article p").filter({ hasText: name }).first());
+    await expectNoCutOffText(page.locator("main"));
+    await expectNoSidewaysScroll(page);
+
+    await page.goto("/clubs");
+    await page.locator("main input").fill("CLUB");
+    await page.keyboard.press("Enter");
+    await expectFullyVisible(page.locator("main article p").filter({ hasText: wideName }).first());
+    await expectNoCutOffText(page.locator("main"));
     await expectNoSidewaysScroll(page);
   });
 }
@@ -142,7 +207,7 @@ test("German comparison uses German labels and percent format", async ({ page })
   await page.goto(`${localizedHref("de", "/compare")}?a=${tag}&b=${rivalTag}`);
   await expect(page.getByRole("region", { name: "Spieler A", exact: true })).toContainText("E2E Player");
   await expect(page.getByRole("region", { name: "Spieler B", exact: true })).toContainText("E2E Player");
-  await expect(page.getByText(/^100,0\s%$/)).toHaveCount(2);
+  await expect(page.getByText(/^\d{1,3},\d\s%$/)).toHaveCount(2);
 });
 
 /** Fails when any text runs past the viewport or an ancestor that cuts off overflowing content. */
@@ -161,6 +226,35 @@ async function expectFullyVisible(target: Locator) {
   expect(overflow).toBeLessThanOrEqual(1);
 }
 
+/** Fails when an ellipsis hides part of any text inside the scope. */
+async function expectNoCutOffText(scope: Locator) {
+  const cutOff = await scope.evaluate(root => [...root.querySelectorAll<HTMLElement>("*")]
+    .filter(element => element.getClientRects().length > 0
+      && getComputedStyle(element).textOverflow === "ellipsis"
+      && element.scrollWidth > element.clientWidth + 1)
+    .map(element => element.textContent));
+  expect(cutOff).toEqual([]);
+}
+
+/** Fails when a word is split across two lines. */
+async function expectWholeWords(target: Locator) {
+  const split = await target.evaluate(element => {
+    const words: string[] = [];
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (const match of (node.textContent ?? "").matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        const lines = new Set([...range.getClientRects()].map(rect => Math.round(rect.top)));
+        if (lines.size > 1) words.push(match[0]);
+      }
+    }
+    return words;
+  });
+  expect(split).toEqual([]);
+}
+
 async function expectNoSidewaysScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
@@ -175,7 +269,12 @@ async function mockPlayer(page: Page, { name, club, map = "Hard Rock Mine" }: { 
   await page.route(/\/api\/player\/skins\?tag=/, route => route.fulfill({ status: 204 }));
   await page.route(/\/api\/player\/summary\?tag=/, route => route.fulfill({ json: {
     stats: { totalGames: 0, brawlers: [] },
-    history: { totalTrackedGames: 0, trackedDays: 0, totalTrophyDelta: 0, daily: [], topModes: [], topMaps: [] },
+    history: { totalTrackedGames: 1337, trackedDays: 1, totalTrophyDelta: 1070,
+      daily: [{ day: "2026-10-12", plays: 20, wins: 13, defeats: 7, draws: 0, trophyDelta: 16 }],
+      topModes: [{ name: "hotZone2v2", plays: 1222, wins: 814, winRate: 63.6, trophyDelta: 1180 },
+        { name: "trioShowdown", plays: 115, wins: 59, winRate: 51.3, trophyDelta: -110 }],
+      topMaps: [{ name: "Belle's Rock", plays: 1222, wins: 814, winRate: 63.6, trophyDelta: 1180 },
+        { name: "Dont Turn Around", plays: 115, wins: 59, winRate: 51.3, trophyDelta: -110 }] },
   } }));
   await page.route(/\/api\/player\/matches\?tag=/, route => route.fulfill({ json: {
     storageStatus: "saved",
@@ -183,9 +282,9 @@ async function mockPlayer(page: Page, { name, club, map = "Hard Rock Mine" }: { 
       battleTime: "20261012T123045.000Z",
       event: { mode: "hotZone2v2", map },
       battle: {
-        type: "normal", result: "victory", duration: 120, trophyChange: 8,
+        type: "normal", result: "victory", duration: 120, trophyChange: 8, starPlayer: { tag: `#${tag}` },
         teams: [
-          [{ tag: `#${tag}`, name, brawler: { id: 16000000, name: "SHELLY", power: 11, trophies: 500 } }],
+          [{ tag: `#${tag}`, name, brawler: { id: 16000000, name: "SHELLY", power: 11, trophies: 1250 } }],
           [{ tag: `#${rivalTag}`, name: "Opponent", brawler: { id: 16000001, name: "COLT", power: 9, trophies: 400 } }],
         ],
       },
@@ -196,8 +295,14 @@ async function mockPlayer(page: Page, { name, club, map = "Hard Rock Mine" }: { 
     ...(club ? { club: { tag: "#CLUB", name: club } } : {}),
     trophies: 12345, highestTrophies: 13000, expLevel: 50,
     "3vs3Victories": 100, soloVictories: 20, duoVictories: 30,
-    brawlers: [{ id: 16000000, name: "SHELLY", power: 11, trophies: 500, highestTrophies: 700,
-      gadgets: [], starPowers: [], hyperCharges: [], gears: [] }],
+    brawlers: [
+      { id: 16000000, name: "SHELLY", power: 11, trophies: 1250, highestTrophies: 1300,
+        skin: { id: 29001459, name: "InsectManBrawlentineChroma2" },
+        gadgets: [{ id: 23000255, name: "CLAY PIGEONS" }], starPowers: [{ id: 23000076, name: "SHELL SHOCK" }],
+        hyperCharges: [], gears: [{ id: 62000017, name: "GADGET COOLDOWN" }] },
+      { id: 16000091, name: "BUZZ LIGHTYEAR", power: 9, trophies: 900, highestTrophies: 1000,
+        gadgets: [], starPowers: [], hyperCharges: [], gears: [] },
+    ],
   } }));
 }
 

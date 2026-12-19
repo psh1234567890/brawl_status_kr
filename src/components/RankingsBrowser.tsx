@@ -137,9 +137,9 @@ export default function RankingsBrowser({
         <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex flex-col gap-2">
             {items.slice(0, 100).map((item) => (
-              <article key={`${item.rank}-${item.tag ?? item.name}`} className="flex items-center justify-between gap-3 rounded-lg bg-blue-50 p-3">
+              <article key={`${item.rank}-${item.tag ?? item.name}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-blue-50 p-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="w-10 text-center text-xl font-black text-blue-300">#{item.rank}</span>
+                  <span className="w-10 shrink-0 text-center text-xl font-black text-blue-300">#{item.rank}</span>
                   {type === "clubs" && item.badgeId ? (
                     <BrawlImage
                       src={getClubBadgeUrl(item.badgeId)}
@@ -160,14 +160,14 @@ export default function RankingsBrowser({
                     />
                   ) : null}
                   <div className="min-w-0">
-                    <p className="truncate font-black text-slate-900">{item.name}</p>
-                    <p className="text-xs font-bold text-slate-500">
+                    <p className="font-black text-slate-900 [overflow-wrap:anywhere]">{item.name}</p>
+                    <p className="text-xs font-bold text-slate-500 [overflow-wrap:anywhere]">
                       {item.club?.name ? `${item.club.name} · ` : ""}
                       {item.tag ?? `${item.memberCount ?? 0} ${copy.rankings.members}`}
                     </p>
                   </div>
                 </div>
-                <span className="inline-flex shrink-0 items-center gap-1 text-sm font-black text-blue-700">
+                <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-sm font-black text-blue-700">
                   <StatSymbol kind="trophy" size={15} className="text-amber-600" />
                   {item.trophies.toLocaleString(numberLocales[locale])} {copy.rankings.trophies}
                 </span>

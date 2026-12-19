@@ -121,7 +121,7 @@ export default function ClubSearch({ locale = "ko" }: { locale?: Locale }) {
                     </span>
                   )}
                   <div className="min-w-0">
-                    <p className="truncate font-black text-slate-900">{member.name}</p>
+                    <p className="font-black text-slate-900 [overflow-wrap:anywhere]">{member.name}</p>
                     <p className="text-xs font-bold text-slate-500">
                       {formatClubRole(member.role, locale)} · <StatSymbol kind="trophy" size={13} /> {member.trophies.toLocaleString(numberLocales[locale])} {copy.trophiesUnit}
                     </p>

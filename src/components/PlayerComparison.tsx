@@ -203,7 +203,7 @@ export default function PlayerComparison({ locale = "ko", initialA = "", initial
             {summary.topBrawlers.map((br, i) => <li key={br.id}
               className="flex min-w-0 items-center gap-2 border-b border-slate-100 px-1 py-3 text-xs">
               <span className="shrink-0 font-black text-slate-500">{i + 1}.</span>
-              <span className="min-w-0 flex-1 truncate font-bold">{translateBrawlerName(br.name, locale)}</span>
+              <span className="min-w-0 flex-1 font-bold [overflow-wrap:anywhere]">{translateBrawlerName(br.name, locale)}</span>
               <span className="shrink-0 font-black text-blue-800">{fmt(br.trophies)}</span>
             </li>)}
           </ol>)}

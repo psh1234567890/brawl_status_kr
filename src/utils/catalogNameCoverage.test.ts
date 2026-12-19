@@ -52,8 +52,6 @@ describe("mode and map names in all ten locales", () => {
     for (const [api, catalog] of apiAndCatalogSpellings) {
       expect(translateModeName(api, locale), api).toBe(translateModeName(catalog, locale));
       expect(translateModeName(api, locale), api).not.toBe(api);
-      // The game files hold two Boss Fight variations with one name and different descriptions.
-      if (api === "bossFight") continue;
       expect(translateModeDescription(api, "fallback", locale), api)
         .toBe(translateModeDescription(catalog, "fallback", locale));
     }
@@ -113,23 +111,23 @@ describe("mode and map names in all ten locales", () => {
     }
   });
 
-  it("names every map that is enabled in the game in all locales", () => {
-    const enabled = new Set(Object.values(generatedAdditionalMapDicts).flatMap(names => Object.keys(names)));
-    expect(enabled.size).toBeGreaterThan(300);
-    expect(findUnnamedCatalogNames([], enabled).maps).toEqual({});
+  it("names every map in the game files, retired ones included, in all locales", () => {
+    const known = new Set(Object.values(generatedAdditionalMapDicts).flatMap(names => Object.keys(names)));
+    expect(known.size).toBeGreaterThan(900);
+    expect(findUnnamedCatalogNames([], known).maps).toEqual({});
   });
 
-  it("does not lose names for retired maps", () => {
-    // Known gap: the generator for these eight locales skips maps that the game has disabled,
-    // so a stored battle on a retired map is shown in English. Japanese lacks ten maps.
-    // Lower a limit when a regeneration closes part of the gap.
-    const limits: Record<Locale, number> = {
-      ko: 0, en: 0, ja: 10, "pt-br": 611, es: 611, tr: 611, de: 611, fr: 611, it: 611, ru: 611,
-    };
-    const unnamed = Object.values(findUnnamedCatalogNames([], Object.keys(mapDict)).maps);
-    for (const locale of locales) {
-      const missing = unnamed.filter(lacking => lacking.includes(locale)).length;
-      expect(missing, locale).toBeLessThanOrEqual(limits[locale]);
+  it("lacks only the ten maps that the game files no longer list", () => {
+    // These ten have a hand-written Korean name and no entry in the game files, so the other
+    // eight translated locales show the English name. A map added here needs a name in every locale.
+    const onlyInKorean = [
+      "Deathcap Cave", "Sillhouette", "Slalom", "Iron Corridors", "Splitter",
+      "Milky Way", "Overgrown Oasis", "Purple Paradise", "Night Museum", "Pain in the Grass",
+    ];
+    const unnamed = findUnnamedCatalogNames([], Object.keys(mapDict)).maps;
+    expect(Object.keys(unnamed).sort()).toEqual([...onlyInKorean].sort());
+    for (const lacking of Object.values(unnamed)) {
+      expect(lacking).toEqual(locales.filter(locale => locale !== "ko" && locale !== "en"));
     }
   });
 });

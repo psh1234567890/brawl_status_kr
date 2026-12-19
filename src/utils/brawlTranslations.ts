@@ -18,7 +18,7 @@ import {
 } from "../constants/generatedBrawlAdditionalTranslations";
 import { numberLocales, type Locale } from "../i18n/config";
 
-import { cleanName, lookupByName, lookupLooseName, formatEnglishDisplayName, formatLocalizedDisplayName } from "./translationLookup";
+import { cleanGameText, cleanName, lookupByName, lookupLooseName, formatEnglishDisplayName, formatLocalizedDisplayName } from "./translationLookup";
 export { translateMapName, translateModeName } from "./catalogNames";
 
 const abilityNameFallbackDict: Record<string, string> = {
@@ -216,6 +216,7 @@ export function translateBrawlerName(
     return formatLocalizedDisplayName(
       lookupByName(localizedBrawlers, clean) ?? clean,
       locale,
+      clean,
     );
   }
   return lookupByName(brawlerDict, clean) ?? lookupByName(brawlerNameFallbackDict, clean) ?? clean;
@@ -234,15 +235,15 @@ export function translateBrawlerDescription(
   locale: Locale = "ko",
 ) {
   const clean = cleanName(name);
-  if (locale === "en") return cleanName(fallback);
+  if (locale === "en") return cleanGameText(cleanName(fallback));
   const localizedDescriptions = generatedAdditionalBrawlerDescriptionDicts[locale];
   if (localizedDescriptions) {
-    return lookupByName(localizedDescriptions, clean) ?? cleanName(fallback);
+    return cleanGameText(lookupByName(localizedDescriptions, clean) ?? cleanName(fallback));
   }
-  return (
+  return cleanGameText(
     lookupByName(generatedBrawlerDescriptionDict, clean) ??
     lookupByName(brawlerDescriptionFallbackDict, clean) ??
-    cleanName(fallback)
+    cleanName(fallback),
   );
 }
 
@@ -252,12 +253,12 @@ export function translateModeDescription(
   locale: Locale = "ko",
 ) {
   const clean = cleanName(name);
-  if (locale === "en") return cleanName(fallback);
+  if (locale === "en") return cleanGameText(cleanName(fallback));
   const localizedDescriptions = generatedAdditionalModeDescriptionDicts[locale];
   if (localizedDescriptions) {
-    return lookupLooseName(localizedDescriptions, clean) ?? cleanName(fallback);
+    return cleanGameText(lookupLooseName(localizedDescriptions, clean) ?? cleanName(fallback));
   }
-  return lookupLooseName(generatedModeDescriptionDict, clean) ?? cleanName(fallback);
+  return cleanGameText(lookupLooseName(generatedModeDescriptionDict, clean) ?? cleanName(fallback));
 }
 
 export function translateRarityName(name: string | null | undefined, locale: Locale = "ko") {
@@ -282,6 +283,7 @@ export function translateAbilityName(
     return formatLocalizedDisplayName(
       generatedAdditionalAbilityByIdDicts[locale]?.[String(id)] ?? clean,
       locale,
+      generatedAdditionalAbilityByIdDicts.en?.[String(id)] ?? clean,
     );
   }
   return (
@@ -322,11 +324,12 @@ export function translateSkinName(
     return formatLocalizedDisplayName(
       generatedAdditionalSkinByIdDicts[locale]?.[String(id)] ?? clean,
       locale,
+      generatedAdditionalSkinByIdDicts.en?.[String(id)] ?? clean,
     );
   }
-  return (
+  return cleanGameText(
     (id === undefined ? undefined : generatedSkinNameById[String(id)]) ??
     lookupByName(skinNameFallbackDict, clean) ??
-    clean
+    clean,
   );
 }

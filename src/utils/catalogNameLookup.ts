@@ -35,10 +35,15 @@ export function translateCatalogMap(name: string | null | undefined, names: Cata
   return lookupLooseName(names.maps, clean) ?? clean;
 }
 
-export function translateCatalogMode(name: string | null | undefined, locale: Locale, names: Pick<CatalogNames, "modes">) {
+export function translateCatalogMode(
+  name: string | null | undefined,
+  locale: Locale,
+  names: Pick<CatalogNames, "modes"> & Partial<Pick<CatalogNames, "englishModes">>,
+) {
   const clean = cleanName(name);
   const translated = findMode(names.modes, clean) ?? clean;
   if (locale === "en") return formatEnglishDisplayName(translated);
   if (locale === "ko" || locale === "ja") return translated;
-  return formatLocalizedDisplayName(translated, locale);
+  const english = names.englishModes ? findMode([names.englishModes], clean) : undefined;
+  return formatLocalizedDisplayName(translated, locale, english ?? clean);
 }

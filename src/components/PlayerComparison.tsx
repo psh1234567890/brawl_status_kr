@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { rankDict } from "../constants/ranks";
 import { numberLocales, type Locale } from "../i18n/config";
+import { useEarlyInput } from "../hooks/useEarlyInput";
 import { getComparisonMessages } from "../i18n/playerComparisonMessages";
 import type { PlayerData } from "../types/brawl";
 import { getPlayerIconUrl } from "../utils/brawlAssets";
@@ -43,6 +44,8 @@ export default function PlayerComparison({ locale = "ko", initialA = "", initial
   const [copied, setCopied] = useState(false);
   const request = useRef<AbortController | null>(null);
   const requestId = useRef(0);
+  const fieldA = useEarlyInput(tagA, setTagA);
+  const fieldB = useEarlyInput(tagB, setTagB);
 
   const search = useCallback((a: string, b: string) => {
     request.current?.abort();
@@ -142,10 +145,11 @@ export default function PlayerComparison({ locale = "ko", initialA = "", initial
   return <div className="space-y-6">
     <form onSubmit={submit} className="rounded-2xl border border-amber-200 bg-[#fff5ce] p-4 sm:p-6">
       <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-        {([[copy.first, tagA, setTagA], [copy.second, tagB, setTagB]] as const).map(([label, value, setter]) =>
-          <label key={label} className="block min-w-0">
+        {([[copy.first, "a", tagA, setTagA, fieldA], [copy.second, "b", tagB, setTagB, fieldB]] as const).map(([label, name, value, setter, field]) =>
+          <label key={name} className="block min-w-0">
             <span className="mb-2 block text-sm font-bold text-slate-700">{label}</span>
-            <input aria-label={label} value={value} onChange={e => setter(e.target.value)}
+            {/* The names match the shared-link parameters, so submitting before the scripts load opens the same comparison. */}
+            <input ref={field} name={name} aria-label={label} value={value} onChange={e => setter(e.target.value)}
               placeholder="#9C82J8YPP" maxLength={16} autoCapitalize="characters" autoComplete="off" spellCheck={false}
               className="min-h-12 w-full rounded-lg border border-[#d5cba4] bg-white px-3 text-base font-semibold focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200" />
           </label>)}

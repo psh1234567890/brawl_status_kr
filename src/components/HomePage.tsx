@@ -218,7 +218,7 @@ export default function Home({ locale, catalog }: { locale: Locale; catalog: Cat
             <MyTagSearchButton locale={locale} loading={search.loading} onSearch={runSearch} />
             {!search.playerData && <details className={brandStyles.tagHelp}><summary>{brand.tagHelp}</summary><p>{brand.tagHelpBody}</p><p>{copy.home.searchEvery25Body}</p></details>}
           </div>
-          {!search.playerData && <div className={brandStyles.heroArt} aria-hidden="true"><span className={brandStyles.heroDisc} /><BrandCharacter id={16000005} className={brandStyles.heroSpike} eager /><BrandCharacter id={16000023} className={brandStyles.heroLeon} eager /><span className={brandStyles.heroLabel}>LET’S<br />BRAWL!</span></div>}
+          {!search.playerData && <div className={brandStyles.heroArt} aria-hidden="true"><span className={brandStyles.heroDisc} /><BrandCharacter id={16000005} className={brandStyles.heroSpike} eager /><BrandCharacter id={16000023} className={brandStyles.heroLeon} eager /><span className={brandStyles.heroLabel} lang={locale}>{brand.heroLabel}</span></div>}
         </section>
         {!search.playerData && <><HomeCurrentMaps locale={locale} catalog={catalog} /><HomeFeatureNav locale={locale} /></>}
         {(search.favoriteSearches.length > 0 || search.recentSearches.length > 0) && <div className={`${brandStyles.savedSearches} ${search.playerData ? brandStyles.hideSavedOnMobile : ""}`}>

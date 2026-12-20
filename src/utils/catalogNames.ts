@@ -1,4 +1,5 @@
 import { mapDict, modeDict } from "../constants/brawl";
+import { gameNames70 } from "../constants/generatedGameNames70";
 import { generatedModeDisplayDict } from "../constants/generatedBrawlTranslations";
 import { generatedEnglishModeDisplayDict, generatedJapaneseMapDict, generatedJapaneseModeDisplayDict } from "../constants/generatedBrawlJapaneseTranslations";
 import { generatedAdditionalMapDicts, generatedAdditionalModeDicts } from "../constants/generatedBrawlAdditionalTranslations";
@@ -26,37 +27,40 @@ const modeNameFallbackDict: Record<string, string> = {
   WIPEOUT: "클린 아웃",
 };
 
-export function getCatalogNames(locale: Locale): CatalogNames {
-  const englishModes = generatedEnglishModeDisplayDict;
+// Prefer the normal feed as soon as it catches up with the game's new names.
+const englishModes = { ...gameNames70.en.modes, ...generatedEnglishModeDisplayDict };
+function buildCatalogNames(locale: Locale): CatalogNames {
   const copy = getComponentMessages(locale);
   // The game files name neither of these: a battle without an event mode is counted as `friendly`,
   // and the public API reports `unknown` for a mode it cannot identify.
   const unlisted = { friendly: copy.battleLog.friendly, unknown: copy.battleDetails.unknown };
   if (locale === "en") return { maps: {}, modes: [englishModes, unlisted], englishModes };
-  if (locale === "ja") return { maps: generatedJapaneseMapDict, modes: [generatedJapaneseModeDisplayDict, unlisted], englishModes };
+  const supplement = gameNames70[locale];
+  const maps = locale === "ja" ? generatedJapaneseMapDict : generatedAdditionalMapDicts[locale] ?? mapDict;
+  const modes = locale === "ja" ? generatedJapaneseModeDisplayDict : generatedAdditionalModeDicts[locale];
   return {
-    maps: generatedAdditionalMapDicts[locale] ?? mapDict,
+    maps: { ...supplement.maps, ...maps },
     englishModes,
-    modes: generatedAdditionalModeDicts[locale]
-      ? [generatedAdditionalModeDicts[locale], unlisted]
-      : [modeDict, generatedModeDisplayDict, modeNameFallbackDict, unlisted],
+    modes: modes
+      ? [modes, supplement.modes, unlisted]
+      : [modeDict, generatedModeDisplayDict, supplement.modes, modeNameFallbackDict, unlisted],
   };
 }
 
 const catalogByLocale = new Map<Locale, CatalogNames>();
 
-function namesFor(locale: Locale) {
+export function getCatalogNames(locale: Locale): CatalogNames {
   const cached = catalogByLocale.get(locale);
   if (cached) return cached;
-  const names = getCatalogNames(locale);
+  const names = buildCatalogNames(locale);
   catalogByLocale.set(locale, names);
   return names;
 }
 
 export function translateMapName(name: string | null | undefined, locale: Locale = "ko") {
-  return translateCatalogMap(name, namesFor(locale));
+  return translateCatalogMap(name, getCatalogNames(locale));
 }
 
 export function translateModeName(name: string | null | undefined, locale: Locale = "ko") {
-  return translateCatalogMode(name, locale, namesFor(locale));
+  return translateCatalogMode(name, locale, getCatalogNames(locale));
 }

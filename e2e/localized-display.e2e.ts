@@ -142,6 +142,38 @@ for (const width of [360, 1280]) {
   });
 }
 
+test("missing pages keep the right language and link back to player search", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  for (const [home, title] of [["/", "페이지를 찾을 수 없어요"], ["/en", "Page not found"], ["/ja", "ページが見つかりません"]]) {
+    const response = await page.goto(home.replace(/\/$/, "") + "/missing-page-test");
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading")).toHaveText(title);
+    await expect(page.locator("main a")).toHaveAttribute("href", home);
+    await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
+  }
+  expect(errors).toEqual([]);
+});
+
+test("Korean home and events show Counterlight in Korean and preserve recommendation keys", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.route("**/api/events", route => route.fulfill({ json: {
+    active: [{ slotId: 20, mapId: 15001362, mode: "searchAndDestroy", map: "Search & Destroy",
+      startTime: new Date(Date.now() - 60_000).toISOString(), endTime: new Date(Date.now() + 600_000).toISOString() }],
+    upcoming: [], fetchedAt: new Date().toISOString(),
+  } }));
+  for (const path of ["/", "/events"]) {
+    await page.goto(path);
+    const rotation = page.getByTestId("current-maps");
+    const card = rotation.getByRole("link", { name: /카운터 라이트 · 수색과 파괴/ });
+    await expect(card).toBeVisible();
+    await expect(card).toHaveAttribute("href", "/meta?map=Search+%26+Destroy&gameMode=searchAndDestroy");
+    await expect(rotation).not.toContainText(/searchAndDestroy|Search & Destroy/);
+    await expect(page.getByRole("link", { name: "팬 콘텐츠 정책" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+  }
+});
+
 test("2v2 Hot Zone is shown in Korean while filters and links keep the API identifier", async ({ page }) => {
   await page.route("**/api/events", route => route.fulfill({ json: {
     active: [{ slotId: 2, mapId: 15000010, mode: "hotZone2v2", map: "Belle's Rock",

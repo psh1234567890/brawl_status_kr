@@ -13,7 +13,16 @@ const messages = {
   ru: ["Твоя статистика.\nВсё здесь.", "Один тег. Бои, бойцы и прогресс.", "Где найти мой тег?", "Открой профиль в левом верхнем углу Brawl Stars. Тег — код с # под твоим именем.", "Есть минутка?", "Скольких\nвспомнишь?", "Напиши имена всех бойцов, которых помнишь.", "Ты и твой друг.", "Трофеи, бойцы и улучшения рядом.", "Готовься к следующему бою", "Статистика", "Бойцы"],
 } satisfies Record<Locale, readonly string[]>;
 
+export const fanPolicyLabels = {
+  ko: "팬 콘텐츠 정책", en: "Fan Content Policy", ja: "ファンコンテンツポリシー",
+  "pt-br": "Política de Conteúdo de Fãs", es: "Política de contenido de fans",
+  tr: "Hayran İçeriği Politikası", de: "Richtlinien für Fan-Inhalte",
+  fr: "Politique relative au contenu des fans", it: "Norme sui contenuti dei fan",
+  ru: "Правила создания фанатского контента",
+} satisfies Record<Locale, string>;
+
 export function getBrandMessages(locale: Locale) {
   const [hero, intro, tagHelp, tagHelpBody, gamesLead, featuredTitle, featuredBody, compareTitle, compareBody, discover, stats, catalog] = messages[locale];
-  return { hero, intro, tagHelp, tagHelpBody, gamesLead, featuredTitle, featuredBody, compareTitle, compareBody, discover, stats, catalog };
+  const heroLabel = locale === "ko" ? "한 판\n가자!" : "LET’S\nBRAWL!";
+  return { hero, heroLabel, intro, tagHelp, tagHelpBody, gamesLead, featuredTitle, featuredBody, compareTitle, compareBody, discover, stats, catalog };
 }

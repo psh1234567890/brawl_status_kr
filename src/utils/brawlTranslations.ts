@@ -1,4 +1,5 @@
 import { brawlerDict } from "../constants/brawl";
+import { gameNames70 } from "../constants/generatedGameNames70";
 import {
   generatedAbilityDictById,
   generatedAbilityDictByName,
@@ -209,17 +210,17 @@ export function translateBrawlerName(
   const clean = cleanName(name);
   if (locale === "en") return formatEnglishDisplayName(clean);
   if (locale === "ja") {
-    return lookupByName(generatedJapaneseBrawlerDict, clean) ?? clean;
+    return lookupByName(generatedJapaneseBrawlerDict, clean) ?? lookupByName(gameNames70.ja.brawlers, clean) ?? clean;
   }
   const localizedBrawlers = generatedAdditionalBrawlerDicts[locale];
   if (localizedBrawlers) {
     return formatLocalizedDisplayName(
-      lookupByName(localizedBrawlers, clean) ?? clean,
+      lookupByName(localizedBrawlers, clean) ?? lookupByName(gameNames70[locale].brawlers, clean) ?? clean,
       locale,
       clean,
     );
   }
-  return lookupByName(brawlerDict, clean) ?? lookupByName(brawlerNameFallbackDict, clean) ?? clean;
+  return lookupByName(brawlerDict, clean) ?? lookupByName(gameNames70.ko.brawlers, clean) ?? lookupByName(brawlerNameFallbackDict, clean) ?? clean;
 }
 
 function formatLocalizedGearName(value: string, locale: Locale) {

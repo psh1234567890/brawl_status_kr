@@ -2,13 +2,16 @@ import { describe, expect, it } from "vitest";
 import { mapDict } from "../constants/brawl";
 import { generatedAdditionalMapDicts } from "../constants/generatedBrawlAdditionalTranslations";
 import { locales, type Locale } from "../i18n/config";
-import { translateMapName, translateModeDescription, translateModeName } from "./brawlTranslations";
+import { translateBrawlerName, translateMapName, translateModeDescription, translateModeName } from "./brawlTranslations";
+import { gameNames70 } from "../constants/generatedGameNames70";
 import { findUnnamedCatalogNames, hasUnnamedCatalogNames } from "./catalogNameCoverage";
 import { GAME_MODE_ICON_IDS } from "./gameModeIcons";
 import { lookupLooseName } from "./translationLookup";
 
 /** Spellings the public battle and rotation APIs use, next to the name the catalog pages use for the same mode. */
 const apiAndCatalogSpellings = [
+  ["searchAndDestroy", "Counterlight"],
+  ["largeShowdownDuo", "Mega Duo Showdown"],
   ["gemGrab", "Gem Grab"],
   ["brawlBall", "Brawl Ball"],
   ["heist", "Heist"],
@@ -38,6 +41,17 @@ const apiAndCatalogSpellings = [
 ] as const;
 
 describe("mode and map names in all ten locales", () => {
+  it("covers the new rotation without confusing similarly named maps with the mode", () => {
+    expect(findUnnamedCatalogNames([], Object.keys(gameNames70.ko.maps)).maps).toEqual({});
+    expect(translateModeName("searchAndDestroy")).toBe("카운터 라이트");
+    expect(translateMapName("Search & Destroy")).toBe("수색과 파괴");
+    expect(translateMapName("Search and Destroy")).toBe("수색 및 파괴");
+    expect(translateMapName("Pincer Movement")).toBe("협공");
+    expect(translateMapName("Emotional Detachment")).toBe("정서적 거리 두기");
+    expect(translateMapName("GG 2.0")).toBe("GG 2.0");
+    expect(["THUNDER FROGS", "Rey", "RUBY"].map(name => translateBrawlerName(name))).toEqual(["선더 프로그", "레이", "루비"]);
+  });
+
   it("names every mode the public API and the catalog pages use", () => {
     const identifiers = [
       ...apiAndCatalogSpellings.flat(),

@@ -32,6 +32,13 @@ export const metadata: Metadata = {
   },
   description: siteDescription,
   applicationName: "Brawloop",
+  // Stable, crawlable URLs shared by the default and localized homepages.
+  icons: {
+    icon: [
+      { url: "/favicon.ico", type: "image/x-icon", sizes: "16x16 32x32 48x48 96x96" },
+      { url: "/favicon.png", type: "image/png", sizes: "96x96" },
+    ],
+  },
   authors: [{ name: "Brawloop" }],
   creator: "Brawloop",
   publisher: "Brawloop",

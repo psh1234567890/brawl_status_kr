@@ -2,6 +2,38 @@ import { expect, test } from "@playwright/test";
 import { localizedLocales, numberLocales } from "../src/i18n/config";
 import { getComparisonMessages } from "../src/i18n/playerComparisonMessages";
 
+test("every homepage advertises the same crawlable search icons before hydration", async ({ request, page }) => {
+  for (const path of ["/", ...localizedLocales.map((locale) => "/" + locale)]) {
+    const response = await request.get(path, {
+      headers: { "Accept-Language": "ko", "User-Agent": "Googlebot/2.1 (+http://www.google.com/bot.html)" },
+      maxRedirects: 0,
+    });
+    expect(response.status(), path).toBe(200);
+    const html = await response.text();
+    const icons = await page.evaluate((source) => {
+      const doc = new DOMParser().parseFromString(source, "text/html");
+      return Array.from(doc.head.querySelectorAll('link[rel="icon"]'), (link) => link.getAttribute("href"));
+    }, html);
+    expect(icons, path).toEqual(expect.arrayContaining(["/favicon.png", "/favicon.ico"]));
+  }
+
+  for (const path of ["/favicon.png", "/favicon.ico"]) {
+    const response = await request.get(path, { headers: { "User-Agent": "Googlebot-Image/1.0" }, maxRedirects: 0 });
+    expect(response.status(), path).toBe(200);
+    expect(response.headers()["x-robots-tag"] ?? "").not.toMatch(/noindex/i);
+    const type = response.headers()["content-type"].split(";")[0];
+    expect(type).toMatch(path.endsWith(".png") ? /^image\/png$/ : /^image\/(x-icon|vnd\.microsoft\.icon)$/);
+    const data = (await response.body()).toString("base64");
+    const size = await page.evaluate(async (src) => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight];
+    }, `data:${type};base64,${data}`);
+    expect(size, path).toEqual([96, 96]);
+  }
+});
+
 test("all ten comparison pages expose translated titles, canonical URLs and language links", async ({ page }) => {
   for (const locale of localizedLocales) {
     const path = "/" + locale + "/compare";

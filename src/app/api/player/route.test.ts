@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  fetch: vi.fn(), usage: vi.fn(), search: vi.fn(),
+  fetch: vi.fn(), usage: vi.fn(), batch: vi.fn(), search: vi.fn(),
   callbacks: [] as Array<() => Promise<void>>,
 }));
 vi.mock("next/server", async (importOriginal) => ({
@@ -14,7 +14,8 @@ vi.mock("../../../server/upstream", () => ({
 }));
 vi.mock("../../../server/usageAnalytics", () => ({
   recordUsageEvent: mocks.usage,
-  classifyPlayerSearchFailure: () => "player_search_error",
+  recordUsageEvents: mocks.batch,
+  classifyPlayerSearchFailure: () => "player_search_error_5xx",
 }));
 vi.mock("../../../server/searchTagAnalytics", () => ({ recordSearchTag: mocks.search }));
 vi.mock("../../../server/rateLimit", () => ({ rejectRateLimitedRequest: () => null }));
@@ -47,9 +48,12 @@ describe("profile response is independent of analytics", () => {
     mocks.fetch.mockRejectedValue(new Error("upstream unavailable"));
     const response = await GET(new Request("https://example.test/api/player?tag=2PYLQ"));
     expect(response.status).toBe(502);
+    expect(mocks.batch).not.toHaveBeenCalled();
     expect(mocks.usage).not.toHaveBeenCalled();
     await mocks.callbacks[0]();
-    expect(mocks.usage).toHaveBeenCalledTimes(2);
+    expect(mocks.usage).not.toHaveBeenCalled();
+    expect(mocks.batch).toHaveBeenCalledTimes(1);
+    expect(mocks.batch).toHaveBeenCalledWith(["player_search_error", "player_search_error_5xx"], expect.any(Request));
     expect(mocks.search).not.toHaveBeenCalled();
   });
 });

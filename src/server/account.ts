@@ -209,14 +209,42 @@ export async function requireOnboardedAccount(userId: string) {
   }
 }
 
+type ProfileRow = Parameters<typeof accountIsOnboarded>[0] & {
+  id: string;
+  name: string;
+  default_player_tag: string | null;
+  profile_revision: number | string;
+};
+
+const profileColumns = "id, name, default_player_tag, profile_revision, onboarding_completed_at, terms_version, privacy_notice_version, eligibility_policy_version";
+
 export async function readSafeAccount(userId: string): Promise<SafeAccount> {
-  const policyVersions = getAccountPolicyVersions();
-  const result = await db.$client.query(
-    "SELECT id, name, default_player_tag, profile_revision, onboarding_completed_at, terms_version, privacy_notice_version, eligibility_policy_version FROM public.auth_users WHERE id = $1",
+  const result = await db.$client.query<ProfileRow>(
+    `SELECT ${profileColumns} FROM public.auth_users WHERE id = $1`,
+    [userId],
+  );
+  if (!result.rows[0]) throw new AccountError(404, "ACCOUNT_NOT_FOUND");
+  return toSafeAccount(result.rows[0]);
+}
+
+// Only for the authenticated status read. Keep the identity out of the DTO,
+// and never use this read as proof for a mutation.
+export async function readAccountForStatus(userId: string) {
+  const result = await db.$client.query<ProfileRow & { google_subject: string | null }>(
+    `SELECT ${profileColumns},
+       (SELECT account_id FROM public.auth_accounts WHERE user_id = $1 AND provider_id = 'google' LIMIT 1) AS google_subject
+     FROM public.auth_users WHERE id = $1`,
     [userId],
   );
   const row = result.rows[0];
-  if (!row) throw new AccountError(404, "ACCOUNT_NOT_FOUND");
+  if (!row?.google_subject || !isDeletionGoogleSubjectAllowed(row.google_subject)) {
+    throw new AccountError(403, "PILOT_ACCESS_REQUIRED");
+  }
+  return { profile: toSafeAccount(row), googleSubject: row.google_subject };
+}
+
+function toSafeAccount(row: ProfileRow): SafeAccount {
+  const policyVersions = getAccountPolicyVersions();
   return {
     id: row.id,
     nickname: row.name,

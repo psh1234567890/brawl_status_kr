@@ -1,3 +1,4 @@
+import { brawlerCatalog } from "../../../../server/detailCatalog";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
@@ -5,6 +6,10 @@ import {
   getBrawlerDetailMetadata,
 } from "../../../brawlers/[id]/page";
 import { isLocalizedLocale } from "../../../../i18n/config";
+
+export async function generateStaticParams() {
+  return brawlerCatalog.params();
+}
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/brawlers/[id]">): Promise<Metadata> {
   const { lang, id } = await params;

@@ -254,9 +254,11 @@ export function publishAccountSessionChange() {
   if (typeof window === "undefined") return Promise.resolve();
   invalidateAccountSnapshot();
   window.dispatchEvent(new Event(CHANGE_EVENT));
-  channel?.postMessage({ type: "refresh" });
+  // Both transports carry the same opaque event ID, never an account ID.
+  const changeId = window.crypto?.randomUUID?.();
+  channel?.postMessage({ type: "refresh", changeId });
   try {
-    localStorage.setItem(SESSION_CHANGE_KEY, String(Date.now()));
+    localStorage.setItem(SESSION_CHANGE_KEY, changeId ?? String(Date.now()));
   } catch {
     // The BroadcastChannel and current tab event remain available.
   }
@@ -298,18 +300,23 @@ function attachLifecycle() {
   window.addEventListener(QUEUE_FAILED_EVENT, () => {
     if (snapshot.status === "account") update({ ...snapshot, syncState: "failed" });
   });
+  // Legacy events without an ID still refresh immediately.
+  let lastChange: string | undefined;
+  function receiveChange(id: unknown) {
+    const changeId = typeof id === "string" && id.length === 36 ? id : undefined;
+    if (changeId && lastChange === changeId) return;
+    lastChange = changeId;
+    invalidateAccountSnapshot();
+    void refreshAccountStatus();
+  }
   window.addEventListener("storage", (event) => {
-    if (event.key === SESSION_CHANGE_KEY) {
-      invalidateAccountSnapshot();
-      void refreshAccountStatus();
-    }
+    if (event.key === SESSION_CHANGE_KEY) receiveChange(event.newValue);
   });
   if (typeof BroadcastChannel !== "undefined") {
     channel = new BroadcastChannel("brawl-status-account-v1");
     channel.onmessage = (event: MessageEvent<unknown>) => {
       if (event.data && typeof event.data === "object" && (event.data as { type?: unknown }).type === "refresh") {
-        invalidateAccountSnapshot();
-        void refreshAccountStatus();
+        receiveChange((event.data as { changeId?: unknown }).changeId);
       }
     };
   }

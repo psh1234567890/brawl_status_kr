@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "../../components/AppLink";
+import { translateMapName, translateModeName } from "../../utils/brawlTranslations";
 import MapsBrowser from "../../components/MapsBrowser";
 import PortalLayout, { StatPill } from "../../components/PortalLayout";
 import { localeAlternates, numberLocales, localizedHref, type Locale } from "../../i18n/config";
@@ -44,6 +45,8 @@ export async function MapsPageContent({ locale }: { locale: Locale }) {
         maps={displayMaps.map((map) => ({
           id: map.id,
           name: map.name,
+          displayName: translateMapName(map.name, locale),
+          displayMode: translateModeName(map.gameMode?.name, locale),
           imageUrl: map.imageUrl,
           lastActive: map.lastActive,
           gameModeName: map.gameMode?.name,

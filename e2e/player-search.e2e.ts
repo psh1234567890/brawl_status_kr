@@ -513,6 +513,8 @@ test("owned-skin lookup falls back to the recent browser cache after a refresh f
 });
 
 test("history tab renders tracked activity and explains the 90-day window", async ({ page }) => {
+  // Keep the two September fixture dates inside the rolling 90-day window.
+  await page.clock.setFixedTime(new Date("2026-09-23T03:00:00Z"));
   await page.unroute(/\/api\/player\/summary\?tag=/);
   await page.route(/\/api\/player\/summary\?tag=/, async (route) => {
     await route.fulfill({

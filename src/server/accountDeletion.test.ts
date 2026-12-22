@@ -5,11 +5,10 @@ vi.mock("server-only", () => ({}));
 vi.mock("../db", () => ({ db: { $client: { query: mocks.query } } }));
 vi.mock("./auth", () => ({
   getAuth: () => ({ api: { getSession: mocks.getSession } }),
-  isDeletionGoogleSubjectAllowed: () => true,
-}));
-vi.mock("./account", () => ({
-  AccountError: class extends Error {},
-  isUUID: (value: unknown) => typeof value === "string" && /^[0-9a-f-]{36}$/.test(value),
+  isDeletionGoogleSubjectAllowed: (subject: string) => subject === "synthetic-subject",
+  getAccountPolicyVersions: () => null,
+  getAccountEligibilityPolicyTexts: () => null,
+  getAccountEligibilityRules: () => null,
 }));
 
 import { readAuthenticatedDeletionStatus, readDeletionReauthForCurrentSession } from "./accountDeletion";
@@ -48,13 +47,27 @@ beforeEach(() => {
 describe("server-owned deletion activity", () => {
   it("reuses the authenticated session only for status and still checks the Google identity", async () => {
     const account = { userId, sessionId: "fresh-session", sessionCreatedAt: new Date(Date.now() - 1_000) };
-    mocks.query.mockResolvedValueOnce({ rows: [{ account_id: "synthetic-subject" }] })
+    mocks.query.mockResolvedValueOnce({ rows: [{ id: userId, google_subject: "synthetic-subject" }] })
       .mockResolvedValueOnce({ rows: [storedIntent()] });
     expect(await readAuthenticatedDeletionStatus(cookieRequest(), account)).toMatchObject({ ready: true });
     expect(mocks.getSession).not.toHaveBeenCalled();
     expect(mocks.query).toHaveBeenCalledWith(expect.stringContaining("auth_accounts"), [userId]);
     mocks.query.mockResolvedValueOnce({ rows: [] });
     await expect(readAuthenticatedDeletionStatus(cookieRequest(), account)).rejects.toThrow();
+  });
+
+  it("loads profile and identity once without a deletion cookie, keeping the subject private", async () => {
+    const account = { userId, sessionId: "fresh-session", sessionCreatedAt: new Date() };
+    const request = new Request("http://localhost/api/account");
+    const row = { id: userId, name: "Player", profile_revision: 8, google_subject: "synthetic-subject" };
+    mocks.query.mockResolvedValueOnce({ rows: [row] });
+    const status = await readAuthenticatedDeletionStatus(request, account);
+    expect(status).toMatchObject({ profile: { id: userId, nickname: "Player", profileRevision: 8 }, ready: false, intentActive: false });
+    expect(JSON.stringify(status)).not.toContain(row.google_subject);
+    expect(mocks.query).toHaveBeenCalledTimes(1);
+    expect(mocks.query).toHaveBeenCalledWith(expect.stringContaining("provider_id = 'google'"), [userId]);
+    mocks.query.mockResolvedValueOnce({ rows: [{ ...row, google_subject: "disallowed" }] });
+    await expect(readAuthenticatedDeletionStatus(request, account)).rejects.toMatchObject({ status: 403 });
   });
 
   it("ignores absent, consumed or expired intents without approving deletion", async () => {

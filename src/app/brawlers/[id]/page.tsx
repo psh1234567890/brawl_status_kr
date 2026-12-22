@@ -1,3 +1,4 @@
+import { brawlerCatalog } from "../../../server/detailCatalog";
 import type { Metadata } from "next";
 import Link from "../../../components/AppLink";
 import { notFound } from "next/navigation";
@@ -6,7 +7,6 @@ import BrawlerPortrait from "../../../components/BrawlerPortrait";
 import PortalLayout, { StatPill } from "../../../components/PortalLayout";
 import { localeAlternates, localizedHref, type Locale } from "../../../i18n/config";
 import { getCatalogPageMessages } from "../../../i18n/catalogPageMessages";
-import { getBrawlifyBrawlers } from "../../../server/brawlify";
 import {
   translateAbilityName,
   translateBrawlerClassName,
@@ -14,11 +14,14 @@ import {
   translateBrawlerName,
   translateRarityName,
 } from "../../../utils/brawlTranslations";
-import { selectIndexableBrawlers } from "../../../utils/seoIndexing";
 import { detailSeoDescription, detailSocialMetadata } from "../../../utils/detailSeo";
 
 interface BrawlerDetailPageProps {
   params: Promise<{ id: string }>;
+}
+
+export async function generateStaticParams() {
+  return brawlerCatalog.params();
 }
 
 export async function generateMetadata({ params }: BrawlerDetailPageProps): Promise<Metadata> {
@@ -28,12 +31,10 @@ export async function generateMetadata({ params }: BrawlerDetailPageProps): Prom
 
 export async function getBrawlerDetailMetadata(id: string, locale: Locale): Promise<Metadata> {
   const copy = getCatalogPageMessages(locale).brawlers;
-  const brawlers = (await getBrawlifyBrawlers().catch(() => ({ list: [] }))).list;
-  const brawler = brawlers.find((item) => String(item.id) === id);
+  const { byId, indexable } = await brawlerCatalog.read();
+  const brawler = byId.get(id);
   const name = brawler ? translateBrawlerName(brawler.name, locale) : copy.metadata.detailNameFallback;
-  const shouldIndex = brawler
-    ? selectIndexableBrawlers(brawlers).some((item) => item.id === brawler.id)
-    : false;
+  const shouldIndex = indexable.has(id);
 
   const basePath = `/brawlers/${id}`;
   const title = `${name}${copy.metadata.detailTitleSuffix}`;
@@ -60,7 +61,7 @@ export default async function BrawlerDetailPage({ params }: BrawlerDetailPagePro
 
 export async function BrawlerDetailPageContent({ id, locale }: { id: string; locale: Locale }) {
   const copy = getCatalogPageMessages(locale).brawlers;
-  const brawler = (await getBrawlifyBrawlers().catch(() => ({ list: [] }))).list.find((item) => String(item.id) === id);
+  const brawler = (await brawlerCatalog.read()).byId.get(id);
   if (!brawler) notFound();
 
   const displayName = translateBrawlerName(brawler.name, locale);

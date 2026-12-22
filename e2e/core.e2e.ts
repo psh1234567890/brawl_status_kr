@@ -909,3 +909,29 @@ test("owned-skin endpoint validates player tags before upstream lookup", async (
   const response = await request.get("/api/player/skins?tag=INVALID!");
   expect(response.status()).toBe(400);
 });
+
+test("one cross-tab session change delivered through two channels refreshes only once", async ({ page }) => {
+  let reads = 0;
+  await page.route("**/api/account", route => {
+    reads++;
+    return route.fulfill({ json: { state: "guest", syncEnabled: false } });
+  });
+  await page.goto("/en/brawlers");
+  await page.waitForLoadState("networkidle");
+  expect(reads).toBe(1);
+  await page.evaluate(() => {
+    const key = "brawl-status:account-session-change";
+    const changeId = crypto.randomUUID();
+    window.dispatchEvent(new StorageEvent("storage", { key, newValue: changeId }));
+    const channel = new BroadcastChannel("brawl-status-account-v1");
+    channel.postMessage({ type: "refresh", changeId });
+    channel.close();
+  });
+  await expect.poll(() => reads).toBe(2);
+  await page.waitForLoadState("networkidle");
+  expect(reads).toBe(2);
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent("storage", {
+    key: "brawl-status:account-session-change", newValue: crypto.randomUUID(),
+  })));
+  await expect.poll(() => reads).toBe(3);
+});

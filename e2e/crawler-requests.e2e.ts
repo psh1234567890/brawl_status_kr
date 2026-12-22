@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // Crawlers that run the page's scripts never navigate, so link prefetches and usage events
-// made on their behalf only add function invocations. Visitors keep both.
+// made on their behalf only add function invocations. Visitors still report usage and may prefetch on intent.
 const crawlers = {
   "meta-webindexer": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 (compatible; meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler))",
   GPTBot: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.4; +https://openai.com/gptbot)",
@@ -30,11 +30,19 @@ for (const [name, userAgent] of Object.entries(crawlers)) {
 }
 
 for (const path of paths) {
-  test(`a visitor still prefetches links and reports a page view on ${path}`, async ({ page }) => {
+  test(`a visitor reports a page view and prefetches only on intent on ${path}`, async ({ page }) => {
     const seen = await visit(page, path);
     console.log(`[crawler-requests] visitor ${path} prefetches=${seen.prefetches} usageEvents=${seen.usageEvents}`);
-    expect(seen.prefetches).toBeGreaterThan(0);
+    expect(seen.prefetches).toBe(0);
     expect(seen.usageEvents).toBeGreaterThan(0);
+    const menu = page.locator('header nav a[href$="/minigames"]:visible').first();
+    if (path === "/en") await menu.focus();
+    else await menu.hover();
+    await expect.poll(() => seen.prefetches).toBeGreaterThan(0);
+    await menu.click();
+    await expect(page).toHaveURL(/\/minigames$/);
+    await page.goBack();
+    expect(new URL(page.url()).pathname).toBe(path);
   });
 }
 

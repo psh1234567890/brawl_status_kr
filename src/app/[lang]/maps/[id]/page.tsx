@@ -1,3 +1,4 @@
+import { mapCatalog } from "../../../../server/detailCatalog";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
@@ -5,6 +6,10 @@ import {
   MapDetailPageContent,
 } from "../../../maps/[id]/page";
 import { isLocalizedLocale } from "../../../../i18n/config";
+
+export async function generateStaticParams() {
+  return mapCatalog.params();
+}
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/maps/[id]">): Promise<Metadata> {
   const { lang, id } = await params;

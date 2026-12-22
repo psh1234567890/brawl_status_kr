@@ -9,18 +9,15 @@ import {
   formatBrawlerResultCount,
   getBrawlerBrowserMessages,
 } from "../i18n/brawlerBrowserMessages";
-import {
-  translateBrawlerClassName,
-  translateBrawlerDescription,
-  translateBrawlerName,
-  translateRarityName,
-} from "../utils/brawlTranslations";
 import BrawlerPortrait from "./BrawlerPortrait";
 import StatSymbol from "./StatSymbol";
 
 export type BrawlerBrowserItem = {
   id: number;
   name: string;
+  displayName: string;
+  displayRarity: string;
+  displayClass: string;
   imageUrl?: string;
   imageUrl2?: string;
   avatarId?: number;
@@ -43,29 +40,17 @@ export default function BrawlersBrowser({
   const [rarity, setRarity] = useState("");
   const [className, setClassName] = useState("");
 
-  const rarities = useMemo(
-    () =>
-      [...new Set(brawlers.map((brawler) => brawler.rarityName).filter(Boolean) as string[])]
-        .sort((left, right) =>
-          translateRarityName(left, locale).localeCompare(
-            translateRarityName(right, locale),
-            numberLocales[locale],
-          ),
-        ),
-    [brawlers, locale],
-  );
-
-  const classes = useMemo(
-    () =>
-      [...new Set(brawlers.map((brawler) => brawler.className).filter(Boolean) as string[])]
-        .sort((left, right) =>
-          translateBrawlerClassName(left, locale).localeCompare(
-            translateBrawlerClassName(right, locale),
-            numberLocales[locale],
-          ),
-        ),
-    [brawlers, locale],
-  );
+  const { rarities, classes } = useMemo(() => {
+    const rarityLabels = new Map<string, string>();
+    const classLabels = new Map<string, string>();
+    for (const item of brawlers) {
+      if (item.rarityName) rarityLabels.set(item.rarityName, item.displayRarity);
+      if (item.className) classLabels.set(item.className, item.displayClass);
+    }
+    const sorted = (labels: Map<string, string>) =>
+      [...labels].sort(([, a], [, b]) => a.localeCompare(b, numberLocales[locale]));
+    return { rarities: sorted(rarityLabels), classes: sorted(classLabels) };
+  }, [brawlers, locale]);
 
   const filteredBrawlers = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase(numberLocales[locale]);
@@ -75,7 +60,7 @@ export default function BrawlersBrowser({
       if (className && brawler.className !== className) return false;
       if (!normalizedQuery) return true;
 
-      const localizedName = translateBrawlerName(brawler.name, locale).toLocaleLowerCase(
+      const localizedName = brawler.displayName.toLocaleLowerCase(
         numberLocales[locale],
       );
       const rawName = brawler.name.toLowerCase();
@@ -109,9 +94,9 @@ export default function BrawlersBrowser({
           className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-bold text-slate-900 outline-none transition-colors focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
         >
           <option value="">{browserCopy.allRarities}</option>
-          {rarities.map((rarityName) => (
+          {rarities.map(([rarityName, label]) => (
             <option key={rarityName} value={rarityName}>
-              {translateRarityName(rarityName, locale)}
+              {label}
             </option>
           ))}
         </select>
@@ -126,9 +111,9 @@ export default function BrawlersBrowser({
           className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-bold text-slate-900 outline-none transition-colors focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
         >
           <option value="">{browserCopy.allClasses}</option>
-          {classes.map((value) => (
+          {classes.map(([value, label]) => (
             <option key={value} value={value}>
-              {translateBrawlerClassName(value, locale)}
+              {label}
             </option>
           ))}
         </select>
@@ -141,12 +126,8 @@ export default function BrawlersBrowser({
       {filteredBrawlers.length ? (
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredBrawlers.map((brawler, index) => {
-            const displayName = translateBrawlerName(brawler.name, locale);
-            const description = translateBrawlerDescription(
-              brawler.name,
-              brawler.description,
-              locale,
-            );
+            const displayName = brawler.displayName;
+            const description = brawler.description;
 
             return (
               <article
@@ -169,10 +150,10 @@ export default function BrawlersBrowser({
                     </h2>
                     <p className="flex items-center gap-1 text-xs font-bold text-blue-600">
                       <StatSymbol kind="star" size={13} />
-                      {translateRarityName(brawler.rarityName, locale) || catalogCopy.unknown}
+                      {brawler.displayRarity || catalogCopy.unknown}
                     </p>
                     <p className="text-xs font-bold text-slate-400">
-                      {translateBrawlerClassName(brawler.className, locale) || "-"}
+                      {brawler.displayClass || "-"}
                     </p>
                   </div>
                 </div>

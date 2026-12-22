@@ -27,8 +27,7 @@ export default function HomeFeatureNav({ locale }: { locale: Locale }) {
     { href: "/status", label: copy.common.status, icon: "chart" },
     { href: "/", label: copy.common.home, icon: "search" },
   ];
-  // Preserve the primary shortcuts' default prefetch; the larger secondary grid
-  // should not load every catalog and status route on each home-page visit.
+  // Only primary shortcuts prefetch on hover or keyboard focus.
   const renderLinks = (links: typeof primary, prefetch: false | null) => links.map(({ href, label, icon, className }) => <Link key={href} prefetch={prefetch} href={localizedHref(locale, href)} className={className}>
     <span className={styles.featureIcon}><StatSymbol kind={icon} size={24} /></span>
     <span>{label}</span>

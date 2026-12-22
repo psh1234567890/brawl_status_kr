@@ -1,3 +1,4 @@
+import { modeCatalog, mapCatalog } from "../../../server/detailCatalog";
 import type { Metadata } from "next";
 import Link from "../../../components/AppLink";
 import { notFound } from "next/navigation";
@@ -6,20 +7,19 @@ import StatSymbol from "../../../components/StatSymbol";
 import PortalLayout, { StatPill } from "../../../components/PortalLayout";
 import { localeAlternates, localizedHref, type Locale } from "../../../i18n/config";
 import { getCatalogPageMessages } from "../../../i18n/catalogPageMessages";
-import { getBrawlifyGameModes, getBrawlifyMaps } from "../../../server/brawlify";
 import {
   translateMapName,
   translateModeDescription,
   translateModeName,
 } from "../../../utils/brawlTranslations";
-import {
-  selectIndexableGameModes,
-  selectIndexableMaps,
-} from "../../../utils/seoIndexing";
 import { detailSeoDescription, detailSocialMetadata } from "../../../utils/detailSeo";
 
 interface GameModeDetailPageProps {
   params: Promise<{ id: string }>;
+}
+
+export async function generateStaticParams() {
+  return modeCatalog.params();
 }
 
 export async function generateMetadata({ params }: GameModeDetailPageProps): Promise<Metadata> {
@@ -29,11 +29,9 @@ export async function generateMetadata({ params }: GameModeDetailPageProps): Pro
 
 export async function getGameModeDetailMetadata(id: string, locale: Locale): Promise<Metadata> {
   const copy = getCatalogPageMessages(locale).gamemodes;
-  const modes = (await getBrawlifyGameModes().catch(() => ({ list: [] }))).list;
-  const mode = modes.find((item) => String(item.id) === id);
-  const shouldIndex = mode
-    ? selectIndexableGameModes(modes).some((item) => item.id === mode.id)
-    : false;
+  const { byId, indexable } = await modeCatalog.read();
+  const mode = byId.get(id);
+  const shouldIndex = indexable.has(id);
 
   const basePath = `/gamemodes/${id}`;
   const title = mode
@@ -62,11 +60,8 @@ export default async function GameModeDetailPage({ params }: GameModeDetailPageP
 
 export async function GameModeDetailPageContent({ id, locale }: { id: string; locale: Locale }) {
   const copy = getCatalogPageMessages(locale).gamemodes;
-  const [modes, maps] = await Promise.all([
-    getBrawlifyGameModes().catch(() => ({ list: [] })),
-    getBrawlifyMaps().catch(() => ({ list: [] })),
-  ]);
-  const mode = modes.list.find((item) => String(item.id) === id);
+  const [modes, maps] = await Promise.all([modeCatalog.read(), mapCatalog.read()]);
+  const mode = modes.byId.get(id);
   if (!mode) notFound();
   const displayName = translateModeName(mode.name, locale);
   const description = translateModeDescription(
@@ -75,7 +70,7 @@ export async function GameModeDetailPageContent({ id, locale }: { id: string; lo
     locale,
   );
 
-  const relatedMaps = selectIndexableMaps(maps.list)
+  const relatedMaps = maps.selected
     .filter((map) => map.gameMode?.name === mode.name)
     .slice(0, 24);
 

@@ -7,7 +7,6 @@ import {
   getAuthenticatedAccount,
   readBoundedJson,
   requireExpectedUser,
-  readSafeAccount,
 } from "../../../server/account";
 import {
   getDeletionAccount,
@@ -118,7 +117,7 @@ export async function GET(request: Request) {
       syncEnabled: isAccountSyncEnabled(),
       deletionIntentActive: deletion.intentActive,
       deletionReauthReady: deletion.ready,
-      account: await readSafeAccount(account.userId),
+      account: deletion.profile,
     });
   } catch (error) {
     return accountErrorResponse(error);

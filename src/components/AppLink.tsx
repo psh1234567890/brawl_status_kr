@@ -1,14 +1,28 @@
 "use client";
 
 import NextLink from "next/link";
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import { isAutomatedVisitor } from "../utils/automatedAgent";
 
-/**
- * next/link for every in-app link. Crawlers run the page but never navigate, so a prefetch
- * made for one is a server render nobody uses; visitors keep the default prefetching.
- * The prefetch prop is not part of the markup, so the server and the browser still agree.
- */
+// Lists and hidden menus navigate on click. Explicit null opts core shortcuts
+// into Next's automatic prefetch only after pointer or keyboard intent.
 export default function AppLink(props: ComponentProps<typeof NextLink>) {
-  return <NextLink {...props} prefetch={isAutomatedVisitor() ? false : props.prefetch} />;
+  if (props.prefetch === null) return <IntentLink {...props} />;
+  return <NextLink {...props} prefetch={props.prefetch === true && !isAutomatedVisitor()} />;
+}
+
+function IntentLink(props: ComponentProps<typeof NextLink>) {
+  const [target, setTarget] = useState<typeof props.href>();
+  return <NextLink
+    {...props}
+    prefetch={target === props.href && !isAutomatedVisitor() ? null : false}
+    onMouseEnter={event => {
+      props.onMouseEnter?.(event);
+      if (!event.defaultPrevented) setTarget(props.href);
+    }}
+    onFocus={event => {
+      props.onFocus?.(event);
+      if (!event.defaultPrevented) setTarget(props.href);
+    }}
+  />;
 }

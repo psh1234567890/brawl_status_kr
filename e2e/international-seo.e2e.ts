@@ -71,3 +71,39 @@ test("Russian HTML carries Russian structured data, not Korean product snippets"
   expect(application?.inLanguage).toContain("ru-RU");
   expect(application?.description).not.toMatch(/[가-힣]/);
 });
+
+test("public detail pages share the sitemap's canonical and ten language links", async ({ request }) => {
+  const xml = await (await request.get("/sitemap.xml")).text();
+  for (const kind of ["maps", "brawlers", "gamemodes"]) {
+    const path = xml.match(new RegExp("/" + kind + "/[0-9]+"))?.[0];
+    expect(path).toBeTruthy();
+    for (const prefix of ["", ...localizedLocales.map(locale => "/" + locale)]) {
+      const url = prefix + path;
+      const response = await request.get(url, { maxRedirects: 0 });
+      expect(response.status(), url).toBe(200);
+      const html = await response.text();
+      expect(html).toContain('rel="canonical" href="https://www.brawl-o1.site' + url + '"');
+      expect(html.match(/<link rel="alternate" hrefLang=/gi)?.length).toBe(10);
+      expect(html).not.toMatch(/<meta name="robots"[^>]*noindex/);
+      expect(html).toContain("<h1");
+    }
+    const unknown = await request.get("/fr/" + kind + "/999999999");
+    expect(unknown.status()).toBe(404);
+    expect(await unknown.text()).toMatch(/<meta name="robots"[^>]*noindex/);
+  }
+});
+
+test("catalog guide remains accessible when live schedule requests fail", async ({ page, request }) => {
+  await page.route("**/api/events", route => route.abort());
+  for (const path of ["/events", "/fr/events"]) {
+    const html = await (await request.get(path)).text();
+    expect(html).toContain('id="rotation-guide"');
+    await page.goto(path);
+    const links = page.locator('section[aria-labelledby="rotation-guide"] li a');
+    await expect(links).toHaveCount(6);
+    await expect(page.locator('[data-testid="current-maps"] button')).toBeVisible();
+    await links.first().click();
+    await expect(page).toHaveURL(path === "/events" ? /\/maps\/\d+$/ : /\/fr\/maps\/\d+$/);
+    await expect(page.locator("main h1")).toBeVisible();
+  }
+});

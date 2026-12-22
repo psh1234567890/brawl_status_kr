@@ -1,3 +1,4 @@
+import { mapCatalog } from "../../../server/detailCatalog";
 import type { Metadata } from "next";
 import Link from "../../../components/AppLink";
 import { notFound } from "next/navigation";
@@ -10,13 +11,15 @@ import {
   type Locale,
 } from "../../../i18n/config";
 import { getCatalogPageMessages } from "../../../i18n/catalogPageMessages";
-import { getBrawlifyMaps } from "../../../server/brawlify";
 import { translateMapName, translateModeName } from "../../../utils/brawlTranslations";
-import { isIndexableMap, selectIndexableMaps } from "../../../utils/seoIndexing";
 import { detailSeoDescription, detailSocialMetadata } from "../../../utils/detailSeo";
 
 interface MapDetailPageProps {
   params: Promise<{ id: string }>;
+}
+
+export async function generateStaticParams() {
+  return mapCatalog.params();
 }
 
 export async function generateMetadata({ params }: MapDetailPageProps): Promise<Metadata> {
@@ -26,9 +29,9 @@ export async function generateMetadata({ params }: MapDetailPageProps): Promise<
 
 export async function getMapDetailMetadata(id: string, locale: Locale): Promise<Metadata> {
   const copy = getCatalogPageMessages(locale).maps;
-  const maps = (await getBrawlifyMaps().catch(() => ({ list: [] }))).list;
-  const map = maps.find((item) => String(item.id) === id);
-  const shouldIndex = map ? isIndexableMap(map, maps) : false;
+  const { byId, indexable } = await mapCatalog.read();
+  const map = byId.get(id);
+  const shouldIndex = indexable.has(id);
   const basePath = `/maps/${id}`;
   const title = map
     ? `${translateMapName(map.name, locale)}${copy.metadata.detailTitleSuffix}`
@@ -57,13 +60,13 @@ export default async function MapDetailPage({ params }: MapDetailPageProps) {
 
 export async function MapDetailPageContent({ id, locale }: { id: string; locale: Locale }) {
   const copy = getCatalogPageMessages(locale).maps;
-  const maps = (await getBrawlifyMaps().catch(() => ({ list: [] }))).list;
-  const map = maps.find((item) => String(item.id) === id);
+  const maps = await mapCatalog.read();
+  const map = maps.byId.get(id);
   if (!map) notFound();
   const displayName = translateMapName(map.name, locale);
   const displayMode = translateModeName(map.gameMode?.name, locale) || "-";
 
-  const sameModeMaps = selectIndexableMaps(maps)
+  const sameModeMaps = maps.selected
     .filter((item) => item.id !== map.id && item.gameMode?.name === map.gameMode?.name)
     .slice(0, 12);
 

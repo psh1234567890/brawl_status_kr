@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "../../components/AppLink";
+import { translateBrawlerClassName, translateBrawlerDescription, translateBrawlerName, translateRarityName } from "../../utils/brawlTranslations";
 import BrawlersBrowser from "../../components/BrawlersBrowser";
 import PortalLayout, { StatPill } from "../../components/PortalLayout";
 import { localeAlternates, localizedHref, type Locale } from "../../i18n/config";
@@ -49,7 +50,10 @@ export async function BrawlersPageContent({ locale }: { locale: Locale }) {
           imageUrl: brawler.imageUrl,
           imageUrl2: brawler.imageUrl2,
           avatarId: brawler.avatarId,
-          description: brawler.description,
+          displayName: translateBrawlerName(brawler.name, locale),
+          description: translateBrawlerDescription(brawler.name, brawler.description, locale),
+          displayRarity: translateRarityName(brawler.rarity?.name, locale),
+          displayClass: translateBrawlerClassName(brawler.class?.name, locale),
           rarityName: brawler.rarity?.name,
           className: brawler.class?.name,
         }))}

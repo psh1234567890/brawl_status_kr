@@ -9,7 +9,6 @@ import {
   formatMapResultCount,
   getMapBrowserMessages,
 } from "../i18n/mapBrowserMessages";
-import { translateMapName, translateModeName } from "../utils/brawlTranslations";
 import BrawlImage from "./BrawlImage";
 import GameModeIcon from "./GameModeIcon";
 
@@ -18,6 +17,8 @@ const PAGE_SIZE = 48;
 export type MapBrowserItem = {
   id: number;
   name: string;
+  displayName: string;
+  displayMode: string;
   imageUrl?: string;
   lastActive?: number;
   gameModeName?: string;
@@ -38,15 +39,9 @@ export default function MapsBrowser({
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const modes = useMemo(() => {
-    const values = maps
-      .map((map) => map.gameModeName)
-      .filter((value): value is string => Boolean(value));
-    return [...new Set(values)].sort((left, right) =>
-      translateModeName(left, locale).localeCompare(
-        translateModeName(right, locale),
-        numberLocales[locale],
-      ),
-    );
+    const labels = new Map<string, string>();
+    for (const map of maps) if (map.gameModeName) labels.set(map.gameModeName, map.displayMode);
+    return [...labels].sort(([, a], [, b]) => a.localeCompare(b, numberLocales[locale]));
   }, [locale, maps]);
 
   const filteredMaps = useMemo(() => {
@@ -56,7 +51,7 @@ export default function MapsBrowser({
       if (mode && map.gameModeName !== mode) return false;
       if (!normalizedQuery) return true;
 
-      const displayName = translateMapName(map.name, locale).toLocaleLowerCase(
+      const displayName = map.displayName.toLocaleLowerCase(
         numberLocales[locale],
       );
       const rawName = map.name.toLowerCase();
@@ -104,9 +99,9 @@ export default function MapsBrowser({
           className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-bold text-slate-900 outline-none transition-colors focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
         >
           <option value="">{copy.allModes}</option>
-          {modes.map((modeName) => (
+          {modes.map(([modeName, label]) => (
             <option key={modeName} value={modeName}>
-              {translateModeName(modeName, locale)}
+              {label}
             </option>
           ))}
         </select>
@@ -119,9 +114,9 @@ export default function MapsBrowser({
       {visibleMaps.length ? (
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {visibleMaps.map((map, index) => {
-            const displayName = translateMapName(map.name, locale);
+            const displayName = map.displayName;
             const displayMode =
-              translateModeName(map.gameModeName, locale) || catalogCopy.other;
+              map.displayMode || catalogCopy.other;
 
             return (
               <article

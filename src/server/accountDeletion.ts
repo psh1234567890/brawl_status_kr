@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "../db";
-import { AccountError, isUUID, type AuthenticatedAccount } from "./account";
+import { AccountError, isUUID, readAccountForStatus, type AuthenticatedAccount } from "./account";
 import {
   areAccountsEnabled,
   getAuth,
@@ -218,9 +218,9 @@ export async function readDeletionReauthForCurrentSession(request: Request) {
 
 // GET /account only. Mutations still authenticate independently and require proof.
 export async function readAuthenticatedDeletionStatus(request: Request, account: AuthenticatedAccount) {
-  return readDeletionStatus(request, {
-    ...account, googleSubject: await requireDeletionSubject(account.userId),
-  });
+  const { profile, googleSubject } = await readAccountForStatus(account.userId);
+  const { ready, intentActive } = await readDeletionStatus(request, { ...account, googleSubject });
+  return { profile, ready, intentActive };
 }
 
 async function readDeletionStatus(request: Request, account: AuthenticatedAccount & { googleSubject: string }) {

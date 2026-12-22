@@ -268,6 +268,10 @@ export default function MetaDashboard({ locale = "ko" }: { locale?: Locale }) {
           className="rounded-lg border-l-4 border-red-500 bg-red-100 px-6 py-4 font-bold text-red-700 shadow-md"
         >
           {error}
+          <div className="mt-2 flex flex-wrap gap-x-4 text-[#5842ce]">
+            <Link className="inline-flex min-h-11 items-center underline" href={localizedHref(locale, "/maps")}>{copy.common.maps}</Link>
+            <Link className="inline-flex min-h-11 items-center underline" href={localizedHref(locale, "/brawlers")}>{copy.common.brawlers}</Link>
+          </div>
         </div>
       ) : (
         <div className="mt-5 flex w-full flex-col items-stretch">

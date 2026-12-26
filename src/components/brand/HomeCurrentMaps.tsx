@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "../AppLink";
-import { useEffect, useId, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useState } from "react";
 import { localizedHref, numberLocales, type Locale } from "../../i18n/config";
 import { eventRotationMessages } from "../../i18n/eventRotationMessages";
 import type { EventRotationResponse, RotationEvent } from "../../types/events";
@@ -10,18 +10,9 @@ import { isValidPlayerTag, normalizePlayerTag } from "../../utils/playerTag";
 import { useBrowserSearch } from "../../utils/urlState";
 import GameModeIcon from "../GameModeIcon";
 import { BrandArrow } from "./BrandArt";
+import { nextRotationTick } from "../../utils/rotationClock";
 import styles from "./HomeCurrentMaps.module.css";
 
-function subscribeClock(notify: () => void) {
-  const timer = window.setInterval(() => { if (document.visibilityState === "visible") notify(); }, 1_000);
-  document.addEventListener("visibilitychange", notify);
-  return () => {
-    window.clearInterval(timer);
-    document.removeEventListener("visibilitychange", notify);
-  };
-}
-const clockSnapshot = () => Math.floor(Date.now() / 1_000) * 1_000;
-const serverClockSnapshot = () => 0;
 const MODE_DISPLAY_KEYS: Record<string, string> = { brawlArena: "arena", knockout5V5: "knockout5v5" };
 
 export default function HomeCurrentMaps({ locale, catalog, expanded = false }: { locale: Locale; catalog: CatalogNames; expanded?: boolean }) {
@@ -32,43 +23,76 @@ export default function HomeCurrentMaps({ locale, catalog, expanded = false }: {
   const selectedTag = isValidPlayerTag(requestedTag) ? requestedTag : "";
   const eventsHref = localizedHref(locale, "/events") +
     (selectedTag ? `?${new URLSearchParams({ tag: selectedTag })}` : "");
-  const now = useSyncExternalStore(subscribeClock, clockSnapshot, serverClockSnapshot);
-  const [state, setState] = useState<{ data: EventRotationResponse | null; failed: boolean }>({ data: null, failed: false });
+  const [{ data, now, failed: unavailable }, setRotation] = useState<{
+    data: EventRotationResponse | null; now: number; failed: boolean;
+  }>({ data: null, now: 0, failed: false });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    let snapshot: EventRotationResponse | null = null;
     let controller: AbortController | null = null;
     let disposed = false;
+    let failed = false;
+    let timer: number | undefined;
+    let refreshAt = 0;
+
     async function refresh() {
-      if (controller || document.visibilityState === "hidden") return;
-      controller = new AbortController();
+      const active = new AbortController();
+      controller = active;
+      const timeout = window.setTimeout(() => active.abort(), 12_000);
       try {
-        const response = await fetch("/api/events", { signal: controller.signal });
+        const response = await fetch("/api/events", { signal: active.signal });
         if (!response.ok) throw new Error("rotation unavailable");
-        const data = await response.json() as EventRotationResponse;
-        if (!disposed) setState({ data, failed: false });
-      } catch (error) {
-        if (!disposed && !(error instanceof DOMException && error.name === "AbortError")) setState({ data: null, failed: true });
-      } finally { controller = null; }
+        const payload: EventRotationResponse = await response.json();
+        if (!Array.isArray(payload.active) || !Array.isArray(payload.upcoming) || !Number.isFinite(Date.parse(payload.fetchedAt))) {
+          throw new Error("invalid rotation");
+        }
+        snapshot = payload;
+        failed = false;
+      } catch {
+        failed = true;
+      } finally {
+        window.clearTimeout(timeout);
+        controller = null;
+        const current = Date.now();
+        refreshAt = current + 60_000;
+        if (!failed && snapshot) {
+          for (const item of [...snapshot.active, ...snapshot.upcoming]) {
+            const end = Date.parse(item.endTime);
+            if (end > current) refreshAt = Math.min(refreshAt, end);
+          }
+        }
+        if (!disposed) tick();
+      }
     }
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), 60_000);
-    const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
-    document.addEventListener("visibilitychange", onVisible);
+
+    function tick() {
+      window.clearTimeout(timer);
+      if (disposed || document.visibilityState === "hidden") return;
+      const current = Date.now();
+      const stale = snapshot && current - Date.parse(snapshot.fetchedAt) > 300_000;
+      setRotation({ data: snapshot, now: current, failed: failed && (!snapshot || !!stale) });
+      if (!controller && current >= refreshAt) void refresh();
+      const update = snapshot ? nextRotationTick(snapshot, current) : Infinity;
+      const due = Math.min(controller ? Infinity : refreshAt, update);
+      if (Number.isFinite(due)) timer = window.setTimeout(tick, Math.max(1, due - current));
+    }
+
+    timer = window.setTimeout(tick, 0);
+    document.addEventListener("visibilitychange", tick);
     return () => {
       disposed = true;
       controller?.abort();
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisible);
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", tick);
     };
   }, [attempt]);
 
-  const data = state.data;
   const tooOld = Boolean(data && now && now - Date.parse(data.fetchedAt) > 300_000);
   const active = data && !tooOld && now
     ? [...data.active, ...data.upcoming].filter(event => Date.parse(event.startTime) <= now && now < Date.parse(event.endTime)) : [];
   const upcoming = data && !tooOld && now ? data.upcoming.filter(event => Date.parse(event.startTime) > now) : [];
-  const failed = state.failed || tooOld;
+  const failed = unavailable || tooOld;
   const loading = !data && !failed;
   const justExpired = Boolean(data?.active.length && !active.length);
 

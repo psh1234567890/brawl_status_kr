@@ -5,9 +5,9 @@ import Link from "./AppLink";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { sendUsageEvent } from "../utils/clientUsage";
-import { parsePublicProfiles, publicProfileSnapshot, rememberPublicProfile, subscribePublicProfiles, type CachedPublicProfile } from "../utils/publicProfileCache";
+import { parsePublicProfiles, publicProfileSnapshot, rememberPublicProfile, subscribePublicProfiles } from "../utils/publicProfileCache";
 import { profileReturnMessages } from "../i18n/profileReturnMessages";
-import MyTagSearchButton from "../components/account/MyTagSearchButton";
+import { HomeSearchControls, HomeBottomNavigation } from "./brand/HomeSearchControls";
 import StatSymbol from "../components/StatSymbol";
 import PlayerProfile from "../components/PlayerProfile";
 import { useEarlyInput } from "../hooks/useEarlyInput";
@@ -52,7 +52,7 @@ import BrandFooter from "./brand/BrandFooter";
 import HomeDiscovery from "./brand/HomeDiscovery";
 import HomeFeatureNav from "./brand/HomeFeatureNav";
 import HomeCurrentMaps from "./brand/HomeCurrentMaps";
-import { BrandCharacter, BrandArrow, SearchIcon } from "./brand/BrandArt";
+import { BrandCharacter } from "./brand/BrandArt";
 import { getBrandMessages } from "../i18n/brandMessages";
 import brandStyles from "./brand/brand.module.css";
 
@@ -209,22 +209,13 @@ export default function Home({ locale, catalog }: { locale: Locale; catalog: Cat
         <section className={search.playerData ? brandStyles.compactSearch : brandStyles.searchHero} aria-label={copy.home.playerSearchAria}>
           <div className={brandStyles.heroContent}>
             {!search.playerData && <><h1 className={brandStyles.multiline}>{brand.hero}</h1><p className={brandStyles.heroIntro}>{brand.intro}</p></>}
-            <form className={brandStyles.searchForm} onSubmit={(event) => { event.preventDefault(); runSearch(); }}>
-              <SearchIcon />
-              {/* The name matches the shared-link parameter, so submitting before the scripts load opens the same search. */}
-              <input ref={tagField} name="tag" value={search.tag} onChange={(event) => search.setTag(event.target.value)} placeholder={copy.home.playerTagPlaceholder} aria-label={copy.home.playerTag} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={16} />
-              <button type="submit" disabled={search.loading}>{search.loading ? copy.home.searching : copy.home.search}<BrandArrow /></button>
-            </form>
-            <MyTagSearchButton locale={locale} loading={search.loading} onSearch={runSearch} />
-            {!search.playerData && <details className={brandStyles.tagHelp}><summary>{brand.tagHelp}</summary><p>{brand.tagHelpBody}</p><p>{copy.home.searchEvery25Body}</p></details>}
+            <HomeSearchControls locale={locale} tag={search.tag} field={tagField} loading={search.loading}
+              showHelp={!search.playerData} favorites={search.favoriteSearches} recents={search.recentSearches}
+              profiles={savedProfiles} onTagChange={search.setTag} onSearch={runSearch} />
           </div>
           {!search.playerData && <div className={brandStyles.heroArt} aria-hidden="true"><span className={brandStyles.heroDisc} /><BrandCharacter id={16000005} className={brandStyles.heroSpike} eager /><BrandCharacter id={16000023} className={brandStyles.heroLeon} eager /><span className={brandStyles.heroLabel} lang={locale}>{brand.heroLabel}</span></div>}
         </section>
         {!search.playerData && <><HomeCurrentMaps locale={locale} catalog={catalog} /><HomeFeatureNav locale={locale} /></>}
-        {(search.favoriteSearches.length > 0 || search.recentSearches.length > 0) && <div className={`${brandStyles.savedSearches} ${search.playerData ? brandStyles.hideSavedOnMobile : ""}`}>
-          <SearchChipGroup label={copy.home.favorites} tags={search.favoriteSearches} profiles={savedProfiles} onSearch={runSearch} locale={locale} strong />
-          <SearchChipGroup label={copy.home.recentSearches} tags={search.recentSearches} profiles={savedProfiles} onSearch={runSearch} locale={locale} />
-        </div>}
 
         {search.error ? <Message text={search.error} tone="error" /> : null}
         {search.notice ? <Message text={search.notice} tone="notice" /> : null}
@@ -413,54 +404,7 @@ export default function Home({ locale, catalog }: { locale: Locale; catalog: Cat
 
       </main>
       <BrandFooter locale={locale} />
-    </div>
-  );
-}
-
-function SearchChipGroup({
-  label,
-  tags,
-  locale,
-  strong = false,
-  onSearch,
-  profiles,
-}: {
-  label: string;
-  tags: string[];
-  locale: Locale;
-  strong?: boolean;
-  onSearch: (tag: string) => void;
-  profiles: CachedPublicProfile[];
-}) {
-  if (tags.length === 0) return null;
-  return (
-    <div>
-      <div className="mb-2 flex items-center justify-between">
-        <span className="text-xs font-black text-slate-500">{label}</span>
-        <span className="text-[11px] font-bold text-slate-400">{formatItems(locale, tags.length)}</span>
-      </div>
-      {tags.length ? (
-        <div className="flex flex-wrap gap-2">
-          {tags.map((savedTag) => {
-            const profile = profiles.find(item => item.tag === normalizePlayerTag(savedTag));
-            return (
-            <button
-              type="button"
-              key={savedTag}
-              onClick={() => { sendUsageEvent("profile_reopen"); onSearch(savedTag); }}
-              title={profile ? `${profileReturnMessages[locale].local}: ${new Date(profile.checkedAt).toLocaleString(numberLocales[locale])}` : undefined}
-              className={`min-h-11 rounded-lg px-3 text-xs font-black transition-colors ${
-                strong
-                  ? "bg-slate-950 text-white hover:bg-blue-700"
-                  : "border border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:text-blue-700"
-              }`}
-            >
-              {profile ? <span className="block max-w-48 [overflow-wrap:anywhere]">{profile.name} · {profile.trophies.toLocaleString(numberLocales[locale])}</span> : null}
-              <span className={profile ? "block text-[10px] opacity-70" : ""}>{savedTag}</span>
-            </button>
-          ); })}
-        </div>
-      ) : null}
+      <HomeBottomNavigation locale={locale} />
     </div>
   );
 }

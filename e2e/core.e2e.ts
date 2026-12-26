@@ -67,6 +67,8 @@ test("home exposes current maps above the fold and removes expired rotations", a
   await context.addCookies([{ name: "brawl-locale", value: "ko", url: "http://localhost:3020" }]);
   await page.route("**/api/account", route => route.fulfill({ json: { state: "guest", syncEnabled: false } }));
   const now = Date.now();
+  let requests = 0;
+  page.on("request", request => { if (new URL(request.url()).pathname === "/api/events") requests++; });
   await page.clock.setFixedTime(new Date(now));
   const event = (slotId: number, mode: string, map: string, start: number, end: number) => ({
     slotId, mapId: 15000000 + slotId, mode, map,
@@ -114,10 +116,16 @@ test("home exposes current maps above the fold and removes expired rotations", a
   await expect(rotation.getByText("뒷마당 월드컵", { exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
+  const beforeReturn = requests;
+  await page.evaluate(() => {
+    for (let i = 0; i < 6; i++) document.dispatchEvent(new Event("visibilitychange"));
+  });
   await page.clock.setFixedTime(new Date(now + 10_000));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(first).toHaveCount(0);
   const next = rotation.getByRole("link", { name: "브롤 볼 · 뒷마당 월드컵 · 추천 브롤러 보기", exact: true });
   await expect(next).toBeVisible();
+  await expect.poll(() => requests).toBe(beforeReturn + 1);
   await next.click();
   await expect(page).toHaveURL(/\/meta\?map=Backyard\+Bowl&gameMode=brawlBall$/);
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEarlyInput } from "../../hooks/useEarlyInput";
+import type { RefObject } from "react";
 import { getBrandMessages } from "../../i18n/brandMessages";
 import { localizedHref, numberLocales, type Locale } from "../../i18n/config";
 import { formatItems } from "../../i18n/formatters";
@@ -17,6 +17,7 @@ import styles from "./HomeSearchControls.module.css";
 type HomeSearchControlsProps = {
   locale: Locale;
   tag: string;
+  field: RefObject<HTMLInputElement | null>;
   loading: boolean;
   showHelp: boolean;
   favorites: readonly string[];
@@ -27,11 +28,10 @@ type HomeSearchControlsProps = {
 };
 
 export function HomeSearchControls({
-  locale, tag, loading, showHelp, favorites, recents, profiles, onTagChange, onSearch,
+  locale, tag, field, loading, showHelp, favorites, recents, profiles, onTagChange, onSearch,
 }: HomeSearchControlsProps) {
   const brand = getBrandMessages(locale);
   const copy = getMessages(locale).home;
-  const field = useEarlyInput(tag, onTagChange);
   const savedProfiles = new Map(profiles.map(profile => [profile.tag, profile]));
   const groups = [
     { label: copy.favorites, tags: favorites },

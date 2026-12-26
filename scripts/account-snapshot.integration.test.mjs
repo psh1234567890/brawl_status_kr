@@ -85,6 +85,8 @@ describe("account-only encrypted backup PostgreSQL integration", () => {
             VALUES ($1,$2,$3,'Synthetic #00000000',repeat('x',161),'opinion','Synthetic guest reply',4)`,
             [randomUUID(), postId, commentId]);
         }
+        await source.query("INSERT INTO public.community_post_actions(post_id,user_id,action) VALUES ($1,$2,'bookmark'),($1,$3,'recommend')",
+          [postId, userId, index ? survivorId : deletedId]);
         const imageId = randomUUID();
         const imagePath = "community/" + imageId + ".webp";
         await source.query("INSERT INTO public.community_image_objects(object_path) VALUES ($1)", [imagePath]);
@@ -124,7 +126,9 @@ describe("account-only encrypted backup PostgreSQL integration", () => {
         WHERE r.author_id IS NULL AND r.guest_hash = repeat('x',161) AND r.report_flags = 4`)).rows[0].n).toBe(1);
       expect((await restore.query("SELECT count(*)::int AS count FROM public.community_images")).rows[0].count).toBe(2);
       run(process.execPath, ["scripts/migrate-accounts.mjs"], { ...env, ACCOUNT_MIGRATION_DATABASE_URL: restoreUrl.toString() });
+      expect((await restore.query("SELECT count(*)::int AS n FROM community_post_actions")).rows[0].n).toBe(4);
       const result = await applyDeletionManifest(restore, manifest, secret, new Date(), { revokeRestoredAuthentication: true });
+      expect((await restore.query("SELECT user_id,action FROM community_post_actions")).rows).toEqual([{ user_id: survivorId, action: "bookmark" }]);
       expect(result).toMatchObject({ deletedUsers: 1, revokedSessions: 1, removedVerifications: 1 });
       expect((await restore.query("SELECT id FROM public.auth_users")).rows).toEqual([{ id: survivorId }]);
       expect((await restore.query("SELECT count(*)::int AS count FROM public.competitive_results")).rows[0].count).toBe(1);

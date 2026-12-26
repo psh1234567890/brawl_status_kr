@@ -21,7 +21,7 @@ export function listingFilters(params: URLSearchParams) {
   return {
     category: option(["all", ...categories] as const, params.get("category") ?? undefined),
     field,
-    sort: option(["latest","byComments"] as const, params.get("sort") ?? undefined),
+    sort: option(["latest","byComments","recommended"] as const, params.get("sort") ?? undefined),
     query,
   };
 }

@@ -23,7 +23,7 @@ export async function requireCommunityAdmin(request: Request) {
   throw new CommunityError(404, "NOT_FOUND");
 }
 export async function communityMutation<T = Record<string, unknown>>(request: Request, options: {
-  keys: string[]; action: "post" | "comment" | "withdraw" | "moderate" | "image-delete";
+  keys: string[]; action: "post" | "comment" | "withdraw" | "moderate" | "image-delete" | "action";
   parse?: (body: Record<string, unknown>) => T;
   check?: (userId: string, input: T) => Promise<void>;
 }, handler: (userId: string, body: T) => Promise<unknown>) {
@@ -33,11 +33,12 @@ export async function communityMutation<T = Record<string, unknown>>(request: Re
     const body = await readBoundedJson(request, options.action === "post" || options.action === "comment" ? 1024 * 1024 : 24 * 1024);
     assertAllowedKeys(body, ["expectedUserId", ...options.keys]);
     requireExpectedUser(body, userId);
-    if (options.action === "post" || options.action === "comment") await requireOnboardedAccount(userId);
+    if (options.action === "post" || options.action === "comment" || options.action === "action") await requireOnboardedAccount(userId);
     const input = options.parse ? options.parse(body) : body as T;
     await options.check?.(userId, input);
     if (options.action !== "post" && options.action !== "comment") {
       const rule = {
+        action: { scope: "community-action-user-minute", windowSeconds: 60, maxRequests: 60 },
         withdraw: { scope: "community-withdraw-user-hour", windowSeconds: 3600, maxRequests: 30 },
         moderate: { scope: "community-moderate-user-hour", windowSeconds: 3600, maxRequests: 120 },
         "image-delete": { scope: "community-image-delete-user-hour", windowSeconds: 3600, maxRequests: 60 },

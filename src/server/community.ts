@@ -8,11 +8,13 @@ import { attachCommunityImages } from "./communityImages";
 import type { CommunityImage } from "../utils/community";
 
 import { listingFilters, type Category } from "../utils/communityFilters";
+import { actionFields, actionView, totalVotes, type ActionRow } from "./communityActions";
+import { invalidateRankings, rankedPosts, type Period } from "./communityRanking";
 import { checkPublicText } from "../utils/communitySafety";
 import type { PoolClient } from "pg";
 
 type Row = {
-  category?: Category; pinned?: boolean; reply_to?: string; report_flags: number;
+  recommendation_count?: number; category?: Category; pinned?: boolean; reply_to?: string; report_flags: number;
   id: string; post_id?: string; title?: string; body: string; evidence_urls: string[];
   alias: string; locale: Locale; status: CommunityStatus; created_at: Date;
   author_id: string | null; kind?: "opinion" | "correction"; review_revision: number;
@@ -37,7 +39,42 @@ const postFrom = "FROM public.community_posts p LEFT JOIN public.community_profi
 const postFields = `p.id, p.title, p.category, p.pinned, p.status, p.created_at, p.author_id,
   coalesce(a.alias,p.guest_alias) AS alias, ${imageSelect("post_id", "p")} AS images,
   (SELECT count(*)::int FROM public.community_comments c WHERE c.post_id = p.id AND c.status = 'published') AS comment_count`;
-const postSelect = `SELECT ${postFields}, p.locale, p.body, p.evidence_urls, p.report_flags, p.review_revision, p.moderation_note ${postFrom}`;
+const postColumns = `${postFields}, p.locale, p.body, p.evidence_urls, p.report_flags, p.review_revision, p.moderation_note`;
+const postSelect = `SELECT ${postColumns} ${postFrom}`;
+function postSummary(row: Row) {
+  return { id: row.id, title: redactCommunityText(row.title ?? ""), alias: row.alias, createdAt: row.created_at.toISOString(),
+    authorType: row.author_id === null ? "guest" : "member", category: row.category, pinned: row.pinned,
+    status: row.status, commentCount: Number(row.comment_count), images: row.images ?? [],
+    ...(row.recommendation_count === undefined ? {} : { recommendationCount: row.recommendation_count }) };
+}
+
+export async function popularPosts(locale: Locale, period: Period) {
+  const posts = await rankedPosts(locale, period, async (days, ids) => {
+    const result = await db.$client.query<Row>(`WITH ranked AS (
+      SELECT v.post_id, count(*)::int AS score
+      FROM public.community_post_actions v JOIN public.community_posts target ON target.id=v.post_id
+      WHERE v.action='recommend' AND target.status='published' AND target.locale=$1
+        AND v.created_at >= now() - $2::int * interval '24 hours'
+        ${ids ? "AND v.post_id=ANY($3::uuid[])" : ""}
+      GROUP BY v.post_id, target.created_at
+      ORDER BY score DESC, target.created_at DESC, v.post_id DESC LIMIT 5
+    )
+    SELECT ${postFields}, ranked.score AS recommendation_count
+    ${postFrom} JOIN ranked ON ranked.post_id=p.id
+    ORDER BY ranked.score DESC, p.created_at DESC, p.id DESC`, ids ? [locale,days,ids] : [locale,days]);
+    return result.rows.map(postSummary);
+  });
+  return { locale, period, posts };
+}
+
+export async function bookmarkedPosts(userId: string, locale: Locale, page: number) {
+  const result = await db.$client.query<Row>(`SELECT ${postFields}, ${totalVotes} AS recommendation_count ${postFrom}
+    JOIN public.community_post_actions b ON b.post_id=p.id
+    WHERE p.status='published' AND p.locale=$1 AND b.user_id=$2 AND b.action='bookmark'
+    ORDER BY b.created_at DESC, b.post_id DESC LIMIT 21 OFFSET $3`, [locale,userId,(page-1)*20]);
+  return { posts: result.rows.slice(0,20).map(postSummary), hasMore: result.rows.length > 20 };
+}
+
 export async function listCommunityPosts(locale: Locale, page: number, ownerId?: string,
   filters = listingFilters(new URLSearchParams()), summary = false) {
   const args: (string | number)[] = [locale];
@@ -47,23 +84,25 @@ export async function listCommunityPosts(locale: Locale, page: number, ownerId?:
     const field = { title: "p.title", body: "p.body", author: "coalesce(a.alias,p.guest_alias)" }[filters.field];
     where.push(`strpos(lower(${field}),lower($${args.push(filters.query)})) > 0`);
   }
-  const select = summary ? `SELECT ${postFields} ${postFrom}` : postSelect;
-  const order = filters.sort === "byComments" ? "comment_count DESC," : "";
+  const byVotes = filters.sort === "recommended";
+  const count = byVotes ? `, ${totalVotes} AS recommendation_count` : "";
+  const select = summary ? `SELECT ${postFields}${count} ${postFrom}` : postSelect;
+  const order = byVotes ? (summary ? "recommendation_count DESC," : totalVotes + " DESC,")
+    : filters.sort === "byComments" ? "comment_count DESC," : "";
   const result = await db.$client.query<Row>(`${select} WHERE ${where.join(" AND ")}
     ORDER BY p.pinned DESC, ${order} p.created_at DESC, p.id DESC LIMIT 21 OFFSET $${args.push((page - 1) * 20)}`, args);
-  const posts = result.rows.slice(0, 20).map(row => {
-    if (!summary) return dto(row, ownerId);
-    return { id: row.id, title: redactCommunityText(row.title ?? ""), alias: row.alias, createdAt: row.created_at.toISOString(),
-      authorType: row.author_id === null ? "guest" : "member", category: row.category, pinned: row.pinned,
-      status: row.status, commentCount: Number(row.comment_count), images: row.images ?? [] };
-  });
+  const posts = result.rows.slice(0, 20).map(row => summary ? postSummary(row) : dto(row, ownerId));
   return { posts, hasMore: result.rows.length > 20 };
 }
 export async function readCommunityPost(id: string, viewer?: string, page = 1) {
-  const result = await db.$client.query<Row>(`${postSelect} WHERE p.id = $1 AND (p.status = 'published' OR p.author_id = $2::uuid)`, [id, viewer ?? null]);
+  const enabled = process.env.COMMUNITY_ENGAGEMENT_ENABLED === "1";
+  const select = enabled ? `SELECT ${postColumns}, ${actionFields} ${postFrom}` : postSelect;
+  const result = await db.$client.query<Row & ActionRow>(`${select} WHERE p.id = $1 AND (p.status = 'published' OR p.author_id = $2::uuid)`, [id, viewer ?? null]);
   if (!result.rows[0]) throw new CommunityError(404, "NOT_FOUND");
   const comments = await db.$client.query<Row>(`SELECT c.id, c.author_id, c.post_id, c.body, c.kind, c.status, c.created_at, c.review_revision, c.reply_to, c.report_flags, c.moderation_note, c.evidence_urls, coalesce(a.alias,c.guest_alias) AS alias, p.locale, ${imageSelect("comment_id", "c")} AS images FROM public.community_comments c LEFT JOIN public.community_profiles a ON a.user_id = c.author_id JOIN public.community_posts p ON p.id = c.post_id WHERE c.post_id = $1 AND (c.status = 'published' OR c.author_id = $2::uuid) ORDER BY c.created_at DESC, c.id DESC LIMIT 51 OFFSET $3`, [id, viewer ?? null, (page - 1) * 50]);
-  return { post: dto(result.rows[0], viewer), comments: comments.rows.slice(0, 50).map(row => dto(row, viewer)), hasMoreComments: comments.rows.length > 50 };
+  return { post: dto(result.rows[0], viewer),
+    ...(enabled && result.rows[0].status === "published" ? { engagement: actionView(result.rows[0],viewer) } : {}),
+    comments: comments.rows.slice(0, 50).map(row => dto(row, viewer)), hasMoreComments: comments.rows.length > 50 };
 }
 export async function createCommunityPost(userId: string, input: ReturnType<typeof validateCommunityPost> & { category?: Category }) {
   if (input.category === "team") checkPublicText(input.title, input.body);
@@ -106,6 +145,7 @@ export async function withdrawCommunityContent(kind: CommunityKind, id: string, 
   const table = kind === "post" ? "community_posts" : "community_comments";
   const result = await db.$client.query(`UPDATE public.${table} SET status = 'withdrawn', review_revision = review_revision + 1 WHERE id = $1 AND author_id = $2 AND status <> 'withdrawn' RETURNING id`, [id, userId]);
   if (!result.rowCount) throw new CommunityError(404, "NOT_FOUND");
+  if (kind === "post") invalidateRankings();
 }
 export async function readCommunityQueue(status: "pending" | "published" | "hidden" | "rejected", page: number) {
   const [posts, comments] = await Promise.all([
@@ -126,10 +166,11 @@ export async function moderateCommunityContent(actorId: string, kind: CommunityK
       if (!parent.rowCount) throw new CommunityError(409, "PARENT_NOT_PUBLISHED");
     }
     const before = await client.query(`SELECT report_flags FROM public.${table} WHERE id = $1 FOR UPDATE`, [id]);
-    const updated = await client.query(`UPDATE public.${table} SET status = $3, report_flags = 0, moderation_note = $4, reviewed_at = now(), review_revision = review_revision + 1 WHERE id = $1 AND review_revision = $2 AND status <> 'withdrawn' RETURNING id`, [id, revision, status, note]);
+    const updated = await client.query(`UPDATE public.${table} SET status = $3, ${kind === "post" && status !== "published" ? "pinned = false," : ""} report_flags = 0, moderation_note = $4, reviewed_at = now(), review_revision = review_revision + 1 WHERE id = $1 AND review_revision = $2 AND status <> 'withdrawn' RETURNING id`, [id, revision, status, note]);
     if (!updated.rowCount) throw new CommunityError(409, "REVIEW_CONFLICT");
     await client.query("INSERT INTO public.community_moderation_log (id, post_id, comment_id, actor_id, decision, reason, report_flags) VALUES ($1, $2, $3, $4, $5, $6, $7)", [randomUUID(), kind === "post" ? id : null, kind === "comment" ? id : null, actorId, status, note, before.rows[0].report_flags]);
     await client.query("COMMIT");
+    if (kind === "post") invalidateRankings();
   } catch (error) { await client.query("ROLLBACK").catch(() => undefined); throw error; }
   finally { client.release(); }
 }

@@ -11,6 +11,8 @@ vi.mock("./communityImageStore", () => ({
   deleteCommunityImageObject: vi.fn().mockResolvedValue(undefined),
 }));
 import { createCommunityComment, createCommunityPost, listCommunityPosts, moderateCommunityContent, readCommunityPost, readCommunityQueue, withdrawCommunityContent } from "./community";
+import { popularPosts, bookmarkedPosts } from "./community";
+import { pinPost, readPostActions, setPostAction } from "./communityActions";
 import { cleanupCommunityImages } from "./accountMaintenance";
 import { readCommunityImage, removeCommunityImage, saveCommunityImage } from "./communityImages";
 import { deleteCommunityImageObject } from "./communityImageStore";
@@ -141,8 +143,53 @@ describe("community PostgreSQL visibility and deletion", () => {
       await moderateCommunityContent(moderator, "comment", guestId, 1, "published", "Restored");
       expect((await readCommunityPost(long.id)).comments).toHaveLength(3);
 
+      const up = { action: "recommend", enabled: true } as const;
+      const save = { action: "bookmark", enabled: true } as const;
+      await expect(setPostAction(owner, long.id, up)).rejects.toMatchObject({ code: "SELF_RECOMMENDATION" });
+      const votes = await Promise.all(Array.from({ length: 12 }, () => setPostAction(respondent, long.id, up)));
+      expect(votes.every(vote => vote.recommendationCount === 1)).toBe(true);
+      await setPostAction(moderator, long.id, up);
+      await setPostAction(respondent, short.id, up);
+      await setPostAction(respondent, long.id, save);
+      await setPostAction(respondent, long.id, save);
+      expect((await bookmarkedPosts(respondent,"en",1)).posts.map(row => row.id)).toEqual([long.id]);
+      expect((await bookmarkedPosts(moderator,"en",1)).posts).toEqual([]);
+      expect((await bookmarkedPosts(respondent,"ko",1)).posts).toEqual([]);
+      expect(await readPostActions(long.id)).toEqual({ recommendationCount: 2, viewer: { state: "guest" } });
+      expect(await readPostActions(long.id,respondent)).toMatchObject({ viewer: { isOwner:false, recommended:true, bookmarked:true } });
+      expect(await readPostActions(long.id,owner)).toMatchObject({ viewer: { isOwner:true, recommended:false, bookmarked:false } });
+      await database.pool.query("UPDATE community_post_actions SET created_at=now()-interval '3 days' WHERE post_id=$1 AND action='recommend'", [short.id]);
+      await database.pool.query("UPDATE community_post_actions SET created_at=now()-interval '10 days' WHERE post_id=$1 AND user_id=$2 AND action='recommend'", [long.id, moderator]);
+      await setPostAction(respondent, short.id, up); // repeat PUT must not move an old vote into today
+      expect((await popularPosts("en","day")).posts.map(row => row.id)).toEqual([long.id]);
+      expect((await popularPosts("en","week")).posts.map(row => row.recommendationCount)).toEqual([1,1]);
+      expect((await popularPosts("en","month")).posts.map(row => row.recommendationCount)).toEqual([2,1]);
+      expect((await popularPosts("ko","month")).posts).toEqual([]);
+      // Simulate a moderation event from another worker with a different cache.
+      await database.pool.query("UPDATE community_posts SET status='hidden' WHERE id=$1",[long.id]);
+      expect((await popularPosts("en","month")).posts.map(row => row.id)).toEqual([short.id]);
+      expect((await bookmarkedPosts(respondent,"en",1)).posts).toEqual([]);
+      await expect(setPostAction(respondent,long.id,save)).rejects.toMatchObject({ status:404 });
+      await expect(readPostActions(long.id,respondent)).rejects.toMatchObject({ status:404 });
+      await expect(pinPost(moderator,long.id,0,true,"Test")).rejects.toMatchObject({ status:409 });
+      await moderateCommunityContent(moderator,"post",long.id,0,"published","Restored");
+      expect((await popularPosts("en","month")).posts[0].id).toBe(long.id);
+      await pinPost(moderator,short.id,0,false,"Unpin test");
+      await expect(pinPost(moderator,short.id,0,true,"Stale")).rejects.toMatchObject({ status:409 });
+      expect((await listCommunityPosts("en",1,undefined,{ ...filters, sort:"recommended" },true)).posts[0].id).toBe(long.id);
+      await pinPost(moderator,short.id,1,true,"Notice");
+      expect((await listCommunityPosts("en",1)).posts[0]).toMatchObject({ id:short.id,pinned:true });
+      await moderateCommunityContent(moderator,"post",short.id,2,"hidden","Hide notice");
+      await moderateCommunityContent(moderator,"post",short.id,3,"published","Restore notice");
+      expect((await readCommunityPost(short.id)).post.pinned).toBe(false);
+      await setPostAction(respondent,long.id,{ ...up,enabled:false });
+      expect(await setPostAction(respondent,long.id,{ ...up,enabled:false })).toEqual({ recommended:false,recommendationCount:1 });
+      expect((await readPostActions(long.id,respondent)).viewer).toMatchObject({ recommended:false,bookmarked:true });
+      await withdrawCommunityContent("post",short.id,owner);
+      expect((await popularPosts("en","month")).posts.map(row => row.id)).toEqual([long.id]);
+
       const rls = await database.pool.query("SELECT relname, relrowsecurity FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relname LIKE 'community_%' AND relkind = 'r'");
-      expect(rls.rows).toHaveLength(6);
+      expect(rls.rows).toHaveLength(7);
       expect(rls.rows.every(row => row.relrowsecurity)).toBe(true);
       await admin.query(`CREATE ROLE "${reader}" NOLOGIN`); roleCreated = true;
       const client = await database.pool.connect();
@@ -151,15 +198,17 @@ describe("community PostgreSQL visibility and deletion", () => {
         await client.query(`SET ROLE "${reader}"`);
         await expect(client.query("SELECT * FROM public.community_posts")).rejects.toMatchObject({ code: "42501" });
         await client.query("RESET ROLE");
-        await client.query(`GRANT SELECT ON public.community_posts TO "${reader}"`);
+        await client.query(`GRANT SELECT ON public.community_posts,public.community_post_actions TO "${reader}"`);
         await client.query(`SET ROLE "${reader}"`);
         expect((await client.query("SELECT * FROM public.community_posts")).rows).toEqual([]);
+        expect((await client.query("SELECT * FROM public.community_post_actions")).rows).toEqual([]);
       } finally { await client.query("RESET ROLE"); client.release(); }
 
       await database.pool.query("DELETE FROM public.auth_users WHERE id = $1", [moderator]);
+      expect((await popularPosts("en","month")).posts).toEqual([]);
       expect((await database.pool.query("SELECT actor_id FROM public.community_moderation_log")).rows.every(row => row.actor_id === null)).toBe(true);
       await database.pool.query("DELETE FROM public.auth_users WHERE id = $1", [owner]);
-      for (const table of ["community_posts", "community_comments", "community_moderation_log"]) expect((await database.pool.query(`SELECT count(*)::int AS n FROM public.${table}`)).rows[0].n).toBe(0);
+      for (const table of ["community_posts", "community_comments", "community_moderation_log", "community_post_actions"]) expect((await database.pool.query(`SELECT count(*)::int AS n FROM public.${table}`)).rows[0].n).toBe(0);
       expect((await database.pool.query("SELECT user_id FROM public.community_profiles")).rows).toEqual([{ user_id: respondent }]);
       expect((await database.pool.query("SELECT count(*)::int AS n FROM public.community_images")).rows[0].n).toBe(0);
       const draft = await saveCommunityImage(respondent, { bytes: Buffer.from([1]), width: 10, height: 10 });

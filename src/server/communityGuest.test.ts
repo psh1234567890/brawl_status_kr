@@ -21,7 +21,7 @@ test("guest fields, contact details and aliases are restricted on the server", (
 });
 test("listing rejects unknown fields, sorts and oversized search terms", () => {
   expect(listingFilters(new URLSearchParams({ field: "author", query: "ㅇㅇ" })).query).toBe("ㅇㅇ");
-  for (const input of ["field=raw", "sort=recommended", "category=unknown", "query=" + "a".repeat(81)]) {
+  for (const input of ["field=raw", "sort=unknown", "category=unknown", "query=" + "a".repeat(81)]) {
     expect(() => listingFilters(new URLSearchParams(input))).toThrow("INVALID_BODY");
   }
 });

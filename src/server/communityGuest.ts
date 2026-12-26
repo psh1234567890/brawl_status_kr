@@ -89,7 +89,7 @@ export async function mutateGuest(input: Mutation, browserId: string) {
     throw new CommunityError(404, "NOT_FOUND");
   }
   const edit = input.action === "edit";
-  const change = edit ? "body = $3" + (input.post ? ", title = $4" : "") : "status = 'withdrawn'";
+  const change = edit ? "body = $3" + (input.post ? ", title = $4, pinned = false" : "") : "status = 'withdrawn'";
   const params = [id, input.revision, ...(edit ? [input.body, ...(input.post ? [input.title] : [])] : [])];
   const updated = await db.$client.query(`UPDATE public.${table} SET ${change}, review_revision = review_revision + 1
     WHERE id = $1 AND review_revision = $2 AND author_id IS NULL AND status = 'published'

@@ -1,0 +1,81 @@
+.panel, .entry, .dialog {
+  color: #232238;
+  overflow-wrap: anywhere;
+}
+
+.panel, .fields, .field, .dialog form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.panel {
+  padding: clamp(12px, 4vw, 24px);
+  background: #fff;
+  border: 1px solid #ded9e9;
+  border-radius: 12px;
+}
+
+.panel h2, .panel p, .entry p, .dialog h2, .dialog p { margin: 0; }
+.panel h2, .dialog h2 { font-size: 1.15rem; }
+.fields { border: 0; margin: 0; padding: 0; }
+.field { gap: 4px; font-weight: 700; }
+.field small { color: #605873; font-weight: 400; }
+.notice { padding: 10px; border-radius: 8px; background: #f4f0ff; color: #443772; }
+.error { color: #991e30; }
+.consent { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.consent input { width: 18px; height: 18px; flex: 0 0 auto; accent-color: #5842ce; }
+.fields summary { width: fit-content; cursor: pointer; font-weight: 700; }
+.fields details p { margin-top: 4px; }
+
+.panel :is(input:not([type="checkbox"]), select, textarea, button),
+.entry button, .dialog :is(select, button) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #bcb2cd;
+  border-radius: 8px;
+  padding: 6px 10px;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+}
+
+.panel textarea { resize: vertical; }
+.panel :is(input, textarea)[aria-invalid="true"] { border-color: #991e30; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.actions button { width: auto; cursor: pointer; font-weight: 700; }
+.actions .primary { background: #5842ce; color: #fff; border-color: #5842ce; }
+.actions .danger { background: #a22035; color: #fff; border-color: #a22035; }
+.actions button:disabled { background: #f4f1f8; color: #685e77; cursor: default; }
+.panel :is(input, select, textarea, button, summary):focus-visible,
+.entry button:focus-visible, .dialog :is(select, button):focus-visible {
+  outline: 2px solid #5842ce;
+  outline-offset: 2px;
+}
+
+.entry { display: grid; gap: 8px; min-width: 0; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.badge {
+  display: inline-block;
+  vertical-align: middle;
+  padding: 2px 7px;
+  border-radius: 6px;
+  color: #443772;
+  background: #f4f0ff;
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.dialog {
+  width: min(440px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  margin: auto;
+  padding: 18px;
+  overflow: auto;
+  border: 1px solid #ded9e9;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.dialog::backdrop { background: #1b162acc; }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "../AppLink";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { localizedHref, numberLocales, type Locale } from "../../i18n/config";
 import { eventRotationMessages } from "../../i18n/eventRotationMessages";
 import type { EventRotationResponse, RotationEvent } from "../../types/events";
@@ -26,6 +26,7 @@ const MODE_DISPLAY_KEYS: Record<string, string> = { brawlArena: "arena", knockou
 
 export default function HomeCurrentMaps({ locale, catalog, expanded = false }: { locale: Locale; catalog: CatalogNames; expanded?: boolean }) {
   const copy = eventRotationMessages[locale];
+  const rotationId = useId();
   const search = useBrowserSearch();
   const requestedTag = normalizePlayerTag(new URLSearchParams(search).get("tag") ?? "");
   const selectedTag = isValidPlayerTag(requestedTag) ? requestedTag : "";
@@ -73,21 +74,30 @@ export default function HomeCurrentMaps({ locale, catalog, expanded = false }: {
 
   function cards(events: RotationEvent[], future = false) {
     return <div className={expanded ? styles.grid : styles.rail}>
-      {events.map(event => {
+      {events.map((event, index) => {
         const modeKey = MODE_DISPLAY_KEYS[event.mode] ?? event.mode;
         const mode = translateCatalogMode(modeKey, locale, catalog);
         const map = translateCatalogMap(event.map, catalog);
-        const time = remainingTime(Date.parse(event.endTime) - now, locale);
+        const timeId = [rotationId, future ? "upcoming" : "active", index].join("-");
+        const time = future
+          ? new Intl.DateTimeFormat(numberLocales[locale], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(event.startTime))
+          : remainingTime(Date.parse(event.endTime) - now, locale);
         const params = new URLSearchParams({ map: event.map, gameMode: event.mode });
         if (selectedTag) params.set("tag", selectedTag);
         const href = `${localizedHref(locale, "/meta")}?${params}`;
-        return <Link key={`${event.slotId}-${event.mapId}-${event.startTime}`} href={href} className={styles.card} aria-label={`${mode} · ${map} · ${copy.recommendation}`}>
+        return <Link key={`${event.slotId}-${event.mapId}-${event.startTime}`} href={href} className={styles.card} aria-describedby={timeId} aria-label={`${mode} · ${map} · ${copy.recommendation}`}>
           <span className={styles.mode}><GameModeIcon mode={translateCatalogMode(modeKey, "en", { modes: [catalog.englishModes] })} size={20} /><span>{mode}</span></span>
           <strong>{map}</strong>
           <span className={styles.bottom}>
-            <time dateTime={future ? event.startTime : event.endTime}>
-              {future ? new Intl.DateTimeFormat(numberLocales[locale], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(event.startTime)) : copy.endsIn.replace("{time}", time)}
+            <time
+              id={future ? timeId : undefined}
+              className={future ? undefined : styles.remaining}
+              dateTime={future ? event.startTime : event.endTime}
+              aria-hidden={future ? undefined : true}
+            >
+              {time}
             </time>
+            {!future && <span id={timeId} className="sr-only">{copy.endsIn.replace("{time}", time)}</span>}
           </span>
           <span className={styles.recommendation}><span>{copy.recommendation}</span><BrandArrow size={14} /></span>
         </Link>;
@@ -104,7 +114,6 @@ export default function HomeCurrentMaps({ locale, catalog, expanded = false }: {
       <span>{failed ? copy.unavailable : loading ? copy.loading : justExpired ? copy.refreshing : copy.empty}</span>
       {failed && <button type="button" onClick={() => setAttempt(value => value + 1)}>{copy.retry}</button>}
     </div>}
-    {active.length > 0 && !expanded && <p className={styles.hint}>{copy.scrollHint}</p>}
     {expanded && upcoming.length > 0 && <><h2 className={styles.upcoming}>{copy.upcoming}</h2>{cards(upcoming, true)}</>}
   </section>;
 }

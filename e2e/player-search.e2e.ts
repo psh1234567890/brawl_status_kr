@@ -129,7 +129,7 @@ test("selected player survives full rotation, recommendation filters, reload, an
   await expect(allEvents).toHaveAttribute("href", `/events?tag=${tag}`);
   await allEvents.click();
   await expect(page).toHaveURL(`/events?tag=${tag}`);
-  await page.getByTestId("current-maps").getByRole("link", { name: /이 맵 추천 브롤러 보기/ }).click();
+  await page.getByTestId("current-maps").getByRole("link", { name: /추천 브롤러 보기/ }).click();
   const owned = page.getByRole("heading", { name: "플레이어 보유 브롤러 추천", exact: true }).locator("xpath=ancestor::section[1]");
   await expect(owned).toContainText("E2E Player");
   await expect(owned).toContainText(`#${tag}`);

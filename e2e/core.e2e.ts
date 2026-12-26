@@ -86,11 +86,28 @@ test("home exposes current maps above the fold and removes expired rotations", a
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto("/");
   const rotation = page.getByTestId("current-maps");
-  const first = rotation.getByRole("link", { name: "브롤 볼 · 트리플 드리블 · 이 맵 추천 브롤러 보기", exact: true });
+  const first = rotation.getByRole("link", { name: "브롤 볼 · 트리플 드리블 · 추천 브롤러 보기", exact: true });
   await expect(first).toBeVisible();
   expect((await first.boundingBox())!.y + (await first.boundingBox())!.height).toBeLessThan(780);
   await expect(first).toHaveAttribute("href", "/meta?map=Triple+Dribble&gameMode=brawlBall");
-  await expect(first.locator("time")).toContainText("교체까지");
+  await expect(first.locator("time")).toHaveText("1분");
+  await expect(first.locator("time")).toHaveCSS("color", "rgb(185, 28, 28)");
+  await expect(first).toHaveAccessibleDescription("교체까지 1분");
+  await expect(rotation.getByRole("link", { name: "전체보기" })).toHaveAttribute("href", "/events");
+  await expect(rotation.getByText("옆으로 넘겨 더 보기")).toHaveCount(0);
+
+  const thirdCard = rotation.getByRole("link", { name: /브롤 아레나 ·/ });
+  const rail = first.locator("..");
+  const railBox = (await rail.boundingBox())!;
+  const thirdBox = (await thirdCard.boundingBox())!;
+  expect(thirdBox.x).toBeLessThan(railBox.x + railBox.width);
+  expect(thirdBox.x + thirdBox.width).toBeGreaterThan(railBox.x + railBox.width);
+
+  await rotation.getByRole("link", { name: "전체보기" }).click();
+  const upcoming = rotation.getByRole("link", { name: /뒷마당 월드컵/ });
+  await expect(upcoming.locator("time")).toHaveAttribute("datetime", new Date(now + 6_000).toISOString());
+  await expect(upcoming).toHaveAccessibleDescription(/.+/);
+  await page.goto("/");
   await expect(rotation.getByRole("link", { name: /브롤 아레나 ·/ })).toHaveCount(1);
   await expect(rotation.getByRole("link", { name: /5대5 녹아웃 ·/ })).toHaveCount(1);
   await expect(rotation.getByText("Expired Map", { exact: true })).toHaveCount(0);
@@ -99,13 +116,13 @@ test("home exposes current maps above the fold and removes expired rotations", a
 
   await page.clock.setFixedTime(new Date(now + 10_000));
   await expect(first).toHaveCount(0);
-  const next = rotation.getByRole("link", { name: "브롤 볼 · 뒷마당 월드컵 · 이 맵 추천 브롤러 보기", exact: true });
+  const next = rotation.getByRole("link", { name: "브롤 볼 · 뒷마당 월드컵 · 추천 브롤러 보기", exact: true });
   await expect(next).toBeVisible();
   await next.click();
   await expect(page).toHaveURL(/\/meta\?map=Backyard\+Bowl&gameMode=brawlBall$/);
 
   await page.goto("/events");
-  await expect(page.getByTestId("current-maps").getByRole("link", { name: "젬 그랩 · 수정 오락실 · 이 맵 추천 브롤러 보기", exact: true })).toBeVisible();
+  await expect(page.getByTestId("current-maps").getByRole("link", { name: "젬 그랩 · 수정 오락실 · 추천 브롤러 보기", exact: true })).toBeVisible();
 });
 
 test("rotation failures can retry without blocking player search", async ({ context, page }) => {

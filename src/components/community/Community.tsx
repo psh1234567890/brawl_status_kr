@@ -1,11 +1,13 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "../AppLink";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState, type FormEvent } from "react";
-import { useAccount } from "../../hooks/useAccount";
+import { useEffect, useId, useState, type ReactNode, type FormEvent } from "react";
+import { getAccountSnapshot, useAccount } from "../../hooks/useAccount";
 import { localizedHref, numberLocales, type Locale } from "../../i18n/config";
 import { formatItems } from "../../i18n/formatters";
+import { getCommunityGuestMessages } from "../../i18n/communityGuestMessages";
 import { getCommunityMessages } from "../../i18n/communityMessages";
 import { privacyReportLabels } from "../../i18n/privacyComplianceMessages";
 import { getCommunityFormMessages } from "../../i18n/communityFormMessages";
@@ -15,7 +17,12 @@ import { isCommunityId, validateCommunityComment, validateCommunityPost, type Co
 import CommunityListing, { type CommunityListingFilters, type CommunityListingPost } from "./CommunityListing";
 import { categories } from "../../utils/communityFilters";
 import { contactWarnings, getCommunityListingMessages, guestLabels, guestVisibility } from "../../i18n/communityListingMessages";
+import type { CommunityGuestFormProps, CommunityGuestPayload } from "./CommunityGuestForm";
+import type { CommunityReportPayload } from "./CommunityGuestActions";
 import styles from "./community.module.css";
+
+const GuestForm = dynamic(() => import("./CommunityGuestForm"));
+const GuestActions = dynamic(() => import("./CommunityGuestActions"));
 
 export async function communityRequest<T>(url: string, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
   const response = await fetch(url, { method, credentials: "same-origin", cache: "no-store", signal,
@@ -50,13 +57,16 @@ export function CommunityRules({ locale }: { locale: Locale }) {
 export function CommunityGate({ locale }: { locale: Locale }) {
   const copy = getCommunityMessages(locale);
   const account = useAccount();
+  if (account.status === "guest" && account.communityGuestEnabled) {
+    return <Link className={styles.secondary} href={localizedHref(locale, "/account")}>{copy.login}</Link>;
+  }
   return <div className={styles.login}><p>{account.status === "loading" ? copy.loading : copy.loginNotice}</p>
     {account.status !== "loading" && <Link className={styles.primary} href={localizedHref(locale, "/account")}>{account.status === "account" ? copy.onboarding : copy.login}</Link>}</div>;
 }
-function EntryMeta({ entry, locale }: { entry: CommunityEntry; locale: Locale }) {
+function EntryMeta({ entry, locale, badges = true }: { entry: CommunityEntry; locale: Locale; badges?: boolean }) {
   const copy = getCommunityMessages(locale);
-  return <div className={styles.meta}><span>{entry.authorType === "guest" && `[${guestLabels[locale]}] `}{entry.alias}</span><time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString(numberLocales[locale], { dateStyle: "medium", timeStyle: "short" })}</time>
-    {entry.status !== "published" && <span className={styles.status}>{copy[entry.status]}</span>}{entry.kind === "correction" && <strong>{copy.correction}</strong>}</div>;
+  return <div className={styles.meta}><span>{badges && entry.authorType === "guest" && `[${guestLabels[locale]}] `}{entry.alias}</span><time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString(numberLocales[locale], { dateStyle: "medium", timeStyle: "short" })}</time>
+    {badges && entry.status !== "published" && <span className={styles.status}>{copy[entry.status]}</span>}{entry.kind === "correction" && <strong>{copy.correction}</strong>}</div>;
 }
 export function EvidenceLinks({ urls, locale }: { urls: string[]; locale: Locale }) {
   const copy = getCommunityMessages(locale);
@@ -115,10 +125,13 @@ export function CommunityNewPost({ locale }: { locale: Locale }) {
   return <section className={styles.content}>
     {account.status === "account" && account.account?.onboardingComplete
       ? <CommunityForm key={account.account.id} locale={locale} userId={account.account.id} onSubmitted={id => { if (isCommunityId(id)) router.push(localizedHref(locale, `/community/${id}`)); }} />
-      : <CommunityGate locale={locale} />}
+      : account.status === "guest" && account.communityGuestEnabled
+        ? <GuestEditor locale={locale} form={{ mode: "post" }} onCancel={() => router.replace(localizedHref(locale, "/community"))}
+            onSaved={id => router.replace(localizedHref(locale, "/community/" + id))} />
+        : <CommunityGate locale={locale} />}
   </section>;
 }
-export function CommunityForm({ locale, userId, postId, onSubmitted }: { locale: Locale; userId: string; postId?: string; onSubmitted: (id: string) => void }) {
+export function CommunityForm({ locale, userId, postId, replyTo, onSubmitted }: { locale: Locale; userId: string; postId?: string; replyTo?: string; onSubmitted: (id: string) => void }) {
   const copy = getCommunityMessages(locale);
   const hints = getCommunityFormMessages(locale);
   const formId = useId();
@@ -136,7 +149,7 @@ export function CommunityForm({ locale, userId, postId, onSubmitted }: { locale:
     setError(""); setInvalidField("");
     const body = { expectedUserId: userId, body: String(data.get("body") ?? ""),
       imageIds: images.map(image => image.id), evidenceUrls: String(data.get("evidence") ?? "").split(/\r?\n/).map(value => value.trim()).filter(Boolean), acceptRules: true,
-      ...(postId ? { kind: "opinion" } : { title: data.get("title"), category: data.get("category"), locale }) };
+      ...(postId ? { kind: "opinion", replyTo } : { title: data.get("title"), category: data.get("category"), locale }) };
     try {
       if (postId) validateCommunityComment(body); else validateCommunityPost(body);
     } catch (cause) {
@@ -190,61 +203,167 @@ function WithdrawButton({ entry, kind, userId, locale, onDone }: { entry: Commun
   }
   return <><button className={styles.secondary} disabled={busy} onClick={() => void withdraw()}>{copy.withdraw}</button>{error && <p role="alert" className={styles.error}>{error}</p>}</>;
 }
+type GuestMode<T = CommunityGuestFormProps> = T extends CommunityGuestFormProps
+  ? Omit<T, "locale" | "busy" | "error" | "onSubmit" | "onCancel"> : never;
+
+function GuestEditor({ locale, form, onSaved, onCancel }: {
+  locale: Locale; form: GuestMode; onSaved: (id: string) => void; onCancel: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  async function submit(payload: CommunityGuestPayload) {
+    const session = getAccountSnapshot();
+    if (session.status !== "guest" || !session.communityGuestEnabled) {
+      setError("ACCOUNT_MISMATCH");
+      return false;
+    }
+    setError(null);
+    const method = form.mode === "edit" ? "PATCH" : form.mode === "withdraw" ? "DELETE" : "POST";
+    try {
+      const result = await communityRequest<{ id?: string; status: string }>("/api/community/guest", method, payload);
+      const id = "target" in form ? form.target.id : result.id;
+      if (!id || !isCommunityId(id) || result.status !== (method === "DELETE" ? "withdrawn" : "published")) {
+        throw new Error("COMMUNITY_UNAVAILABLE");
+      }
+      if (getAccountSnapshot().status === "guest") onSaved(id);
+      return true;
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "COMMUNITY_UNAVAILABLE");
+      return false;
+    }
+  }
+  return <GuestForm {...form} locale={locale} busy={false} error={error} onSubmit={submit} onCancel={onCancel} />;
+}
+
+async function reportEntry(payload: CommunityReportPayload) {
+  try {
+    const response = await communityRequest<{ status: "received" }>("/api/community/report", "POST", payload);
+    if (response.status !== "received") throw new Error("COMMUNITY_UNAVAILABLE");
+    return response;
+  } catch (cause) {
+    return { error: cause instanceof Error ? cause.message : "COMMUNITY_UNAVAILABLE" };
+  }
+}
+
 export function CommunityPost({ id, locale }: { id: string; locale: Locale }) {
-  const copy = getCommunityMessages(locale);
   const account = useAccount();
-  const userId = account.account?.id;
+  const memberId = account.status === "account" ? account.account?.id : undefined;
+  const guest = account.status === "guest" && account.communityGuestEnabled === true;
+  const canWrite = !!memberId && !!account.account?.onboardingComplete;
+  const enabled = guest || (canWrite && account.communityGuestEnabled === true);
+  const scope = memberId ?? account.status;
+  return <Thread key={JSON.stringify([id, locale, scope, enabled])} id={id} locale={locale}
+    scope={scope} userId={memberId} guest={guest} enabled={enabled} canWrite={canWrite} />;
+}
+
+function Thread({ id, locale, scope, userId, guest, enabled, canWrite }: {
+  id: string; locale: Locale; scope: string; userId?: string; guest: boolean; enabled: boolean; canWrite: boolean;
+}) {
+  const copy = getCommunityMessages(locale);
+  const labels = getCommunityGuestMessages(locale);
+  const router = useRouter();
   const [muted, setMuted] = useState<ReadonlySet<string>>(() => new Set());
-  function threadAuthor(entry: CommunityEntry) {
-    if (entry.authorType !== "guest") return "";
-    const suffix = entry.alias.match(/#[a-f0-9]{8}$/)?.[0] ?? entry.alias;
-    return JSON.stringify([id, userId, suffix]);
-  }
-  function visibilityButton(entry: CommunityEntry) {
-    const key = threadAuthor(entry);
-    if (!key) return null;
-    const hidden = muted.has(key);
-    return <button className={styles.secondary} type="button" onClick={() => setMuted(previous => {
-      const next = new Set(previous);
-      if (next.has(key)) next.delete(key); else next.add(key);
-      return next;
-    })}>{guestVisibility[locale][hidden ? 1 : 0]}</button>;
-  }
+  const [editing, setEditing] = useState<{ id: string; mode: "reply" | "edit" | "withdraw" } | null>(null);
   const [commentPage, setCommentPage] = useState(1);
   const [sent, setSent] = useState(false);
-  const result = useCommunityRead<{ post: CommunityEntry; comments: CommunityEntry[]; hasMoreComments: boolean }>(`/api/community/posts/${id}?commentPage=${commentPage}`, userId ?? account.status);
+  const result = useCommunityRead<{ post: CommunityEntry; comments: CommunityEntry[]; hasMoreComments: boolean }>(
+    `/api/community/posts/${id}?commentPage=${commentPage}`, scope);
   const post = result.data?.post;
-  const canWrite = account.status === "account" && account.account?.onboardingComplete;
-  function refresh() { setCommentPage(1); result.refresh(); }
+  const aliases = new Map(result.data?.comments.map(item => [item.id, item.alias]));
+  function refresh(newComment = false) {
+    setEditing(null);
+    setSent(newComment);
+    if (newComment) setCommentPage(1);
+    result.refresh();
+  }
+  function page(next: number) {
+    setEditing(null);
+    setCommentPage(next);
+    setSent(false);
+  }
+  function entryContent(entry: CommunityEntry, kind: "post" | "comment", children?: ReactNode) {
+    const isGuest = entry.authorType === "guest";
+    const author = entry.alias.match(/#[a-f0-9]{8}$/)?.[0] ?? entry.alias;
+    const blocked = isGuest && muted.has(author);
+    const published = post?.status === "published" && entry.status === "published";
+    const active = editing?.id === entry.id ? editing.mode : null;
+    const target = { kind, id: entry.id, revision: entry.revision };
+    function changeBlock({ blocked }: { blocked: boolean }) {
+      setEditing(null);
+      setMuted(previous => {
+        const next = new Set(previous);
+        if (blocked) next.add(author); else next.delete(author);
+        return next;
+      });
+    }
+    const content = <>
+      {kind === "post" && <h2>{entry.title}</h2>}
+      <EntryMeta entry={entry} locale={locale} badges={!enabled} />
+      {entry.replyTo && <p className={styles.notice}>↳ {aliases.get(entry.replyTo) ?? copy.comments}</p>}
+      {children}
+      <EvidencePhotos images={entry.images} locale={locale} />
+      <div className={styles.body}>{entry.body}</div>
+      <EvidenceLinks urls={entry.evidenceUrls} locale={locale} />
+      {entry.filtered && <p className={styles.notice}>{copy.filtered}</p>}
+      {entry.moderationNote && <p className={styles.notice}>{entry.moderationNote}</p>}
+      {entry.isOwner && userId && entry.status !== "withdrawn" &&
+        <WithdrawButton entry={entry} kind={kind} userId={userId} locale={locale} onDone={() => refresh()} />}
+    </>;
+    if (!enabled) return <>
+      {!blocked && content}
+      {isGuest && <button className={styles.secondary} type="button" onClick={() => changeBlock({ blocked: !blocked })}>
+        {guestVisibility[locale][blocked ? 1 : 0]}
+      </button>}
+    </>;
+    const allowReply = published && kind === "comment" && !entry.replyTo;
+    const allowEdit = guest && published && isGuest;
+    const cancel = () => setEditing(null);
+    return <>
+      <GuestActions locale={locale} entry={{ ...target, authorType: entry.authorType ?? "member", status: entry.status }}
+        blocked={blocked} onBlockChange={isGuest ? changeBlock : undefined}
+        onReport={published && !entry.isOwner ? reportEntry : undefined}
+        onEdit={allowEdit ? () => setEditing({ id: entry.id, mode: "edit" }) : undefined}
+        onWithdraw={allowEdit ? () => setEditing({ id: entry.id, mode: "withdraw" }) : undefined}>
+        {content}
+        {allowReply && <button type="button" className={styles.secondary} aria-expanded={active === "reply"}
+          onClick={() => setEditing(active === "reply" ? null : { id: entry.id, mode: "reply" })}>{labels.reply}</button>}
+      </GuestActions>
+      {!blocked && allowEdit && (active === "edit" || active === "withdraw") &&
+        <GuestEditor key={active} locale={locale} form={active === "edit"
+          ? { mode: active, target, initial: { title: entry.title, body: entry.body } }
+          : { mode: active, target }} onCancel={cancel} onSaved={() => {
+            if (active === "withdraw" && kind === "post") router.replace(localizedHref(locale, "/community"));
+            else refresh();
+          }} />}
+      {!blocked && allowReply && active === "reply" && (guest
+        ? <GuestEditor locale={locale} form={{ mode: "reply", postId: id, replyTo: entry.id }}
+            onCancel={cancel} onSaved={() => refresh(true)} />
+        : userId && <CommunityForm locale={locale} userId={userId} postId={id} replyTo={entry.id} onSubmitted={() => refresh(true)} />)}
+    </>;
+  }
   return <section className={styles.content}>
     <Link className={styles.secondary} href={localizedHref(locale, "/community")}>{copy.back}</Link>
     {result.loading && <p role="status" className={styles.notice}>{copy.loading}</p>}
     {result.error && <p role="alert" className={styles.error}>{copy.unavailable}</p>}
-    {post && <><article className={styles.postArticle}>{!muted.has(threadAuthor(post)) && <h2>{post.title}</h2>}<EntryMeta entry={post} locale={locale} />
-      {visibilityButton(post)}
-      {!muted.has(threadAuthor(post)) && <>
-      {post.isOwner && post.status === "published" && <p role="status" className={styles.success}>{copy.postSent}</p>}
-      <EvidencePhotos images={post.images} locale={locale} /><div className={styles.body}>{post.body}</div><EvidenceLinks urls={post.evidenceUrls} locale={locale} />
-      {post.filtered && <p className={styles.notice}>{copy.filtered}</p>}
-      {post.moderationNote && <p className={styles.notice}>{post.moderationNote}</p>}
-      {post.isOwner && userId && post.status !== "withdrawn" && <WithdrawButton entry={post} kind="post" userId={userId} locale={locale} onDone={refresh} />}
-      </>}
+    {post && <><article className={styles.postArticle}>
+      {entryContent(post, "post", post.isOwner && post.status === "published" && <p role="status" className={styles.success}>{copy.postSent}</p>)}
     </article><section className={styles.comments} aria-label={copy.comments}><h2>{copy.comments} {formatItems(locale, post.commentCount)}</h2>
       {result.data?.comments.map(comment => <article key={comment.id} className={styles.comment} data-kind={comment.kind}>
-        <EntryMeta entry={comment} locale={locale} />{visibilityButton(comment)}
-        {!muted.has(threadAuthor(comment)) && <><EvidencePhotos images={comment.images} locale={locale} /><div className={styles.body}>{comment.body}</div><EvidenceLinks urls={comment.evidenceUrls} locale={locale} />
-        {comment.filtered && <p className={styles.notice}>{copy.filtered}</p>}{comment.moderationNote && <p className={styles.notice}>{comment.moderationNote}</p>}
-        {comment.isOwner && userId && comment.status !== "withdrawn" && <WithdrawButton entry={comment} kind="comment" userId={userId} locale={locale} onDone={refresh} />}
-        </>}
+        {entryContent(comment, "comment")}
       </article>)}
-      <div className={styles.pager}>{commentPage > 1 && <button className={styles.secondary} onClick={() => setCommentPage(value => value - 1)}>{copy.previous}</button>}{result.data?.hasMoreComments && <button className={styles.secondary} onClick={() => setCommentPage(value => value + 1)}>{copy.more}</button>}</div>
+      <div className={styles.pager}>
+        {commentPage > 1 && <button className={styles.secondary} onClick={() => page(commentPage - 1)}>{copy.previous}</button>}
+        {result.data?.hasMoreComments && <button className={styles.secondary} onClick={() => page(commentPage + 1)}>{copy.more}</button>}
+      </div>
       {sent && <p role="status" className={styles.success}>{copy.commentSent}</p>}
-      {post.status === "published" && <>{canWrite && userId
-        ? <CommunityForm key={`${id}:${userId}`} locale={locale} userId={userId} postId={id} onSubmitted={() => { setSent(true); refresh(); }} />
-        : <CommunityGate locale={locale} />}</>}
+      {post.status === "published" && (canWrite && userId
+        ? <CommunityForm locale={locale} userId={userId} postId={id} onSubmitted={() => refresh(true)} />
+        : guest ? !editing && <GuestEditor locale={locale} form={{ mode: "comment", postId: id }}
+            onCancel={() => setSent(false)} onSaved={() => refresh(true)} />
+        : <CommunityGate locale={locale} />)}
     </section></>}
   </section>;
 }
+
 export type CommunityAdminEntry = CommunityEntry & { reportFlags?: number; rawTitle: string; rawBody: string; parentBody?: string; parentEvidenceUrls?: string[]; parentImages?: CommunityImage[]; parentStatus?: CommunityStatus };
 export function CommunityModeration() {
   const account = useAccount();

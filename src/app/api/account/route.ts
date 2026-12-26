@@ -89,6 +89,8 @@ export async function GET(request: Request) {
     ]);
     if (ipLimited) return ipLimited;
 
+    const allowGuestFeatures = process.env.COMMUNITY_GUEST_WRITES === "1" &&
+      (!getTrustedRequestSubject(request).endsWith("-unavailable") || ["localhost", "127.0.0.1"].includes(new URL(request.url).hostname));
     let account;
     try {
       account = await getAuthenticatedAccount(request);
@@ -97,7 +99,8 @@ export async function GET(request: Request) {
         error instanceof AccountError &&
         (error.status === 401 || error.code === "PILOT_ACCESS_REQUIRED")
       ) {
-        return accountJson({ state: "guest", syncEnabled: false, signInPolicy: getSignInEligibilityPolicy() });
+        return accountJson({ state: "guest", syncEnabled: false, signInPolicy: getSignInEligibilityPolicy(),
+          ...(allowGuestFeatures && error.code === "LOGIN_REQUIRED" ? { communityGuestEnabled: true } : {}) });
       }
       throw error;
     }
@@ -115,6 +118,7 @@ export async function GET(request: Request) {
     return accountJson({
       state: "account",
       syncEnabled: isAccountSyncEnabled(),
+      ...(allowGuestFeatures && deletion.profile.onboardingComplete && !deletion.intentActive ? { communityGuestEnabled: true } : {}),
       deletionIntentActive: deletion.intentActive,
       deletionReauthReady: deletion.ready,
       account: deletion.profile,

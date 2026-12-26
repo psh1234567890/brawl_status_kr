@@ -61,10 +61,10 @@ test("guest permissions, thread aliases, reports, member boundaries and withdraw
     const page = await guest.newPage();
     await page.goto("/community/" + id);
     await expect(page.getByText(comment.body, { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "이 글에서 작성자 숨기기" }).first().click();
+    await page.getByRole("button", { name: "이 글에서 작성자 차단" }).first().click();
     await expect(page.getByText(comment.body, { exact: true })).toHaveCount(0);
     await expect(page.getByText(post.body, { exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: "작성자 다시 보기" }).first().click();
+    await page.getByRole("button", { name: "이 글에서 차단 해제" }).first().click();
     await expect(page.getByText(post.body, { exact: true })).toBeVisible();
     const list = await (await guest.request.get("/api/community/posts?locale=ko&summary=1&category=question&field=body&sort=byComments&query=" + tag)).json();
     expect(list.posts.map((p: {id:string}) => p.id)).toEqual([id, other]);

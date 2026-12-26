@@ -89,7 +89,10 @@ export async function GET(request: Request) {
     ]);
     if (ipLimited) return ipLimited;
 
-    const engagement = process.env.COMMUNITY_ENGAGEMENT_ENABLED === "1" ? { communityEngagementEnabled: true } : {};
+    const engagement = {
+      ...(process.env.COMMUNITY_ENGAGEMENT_ENABLED === "1" ? { communityEngagementEnabled: true } : {}),
+      ...(process.env.COMMUNITY_CATALOG_ENABLED === "1" ? { communityCatalogEnabled: true } : {}),
+    };
     const allowGuestFeatures = process.env.COMMUNITY_GUEST_WRITES === "1" &&
       (!getTrustedRequestSubject(request).endsWith("-unavailable") || ["localhost", "127.0.0.1"].includes(new URL(request.url).hostname));
     let account;

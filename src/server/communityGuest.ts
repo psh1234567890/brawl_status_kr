@@ -1,4 +1,5 @@
 import "server-only";
+import { catalogInsert, parseCatalogLink } from "./communityCatalog";
 import { randomUUID } from "node:crypto";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { db } from "../db";
@@ -27,7 +28,7 @@ export function parseGuestInput(body: Input, method: string) {
   const creating = method === "POST";
   const removing = method === "DELETE";
   assertAllowedKeys(body, ["kind", "password",
-    ...(creating ? ["alias", ...(post ? ["locale", "category"] : ["postId", "replyTo"])] : ["id","revision"]),
+    ...(creating ? ["alias", ...(post ? ["locale", "category", "catalog"] : ["postId", "replyTo"])] : ["id","revision"]),
     ...(removing ? [] : ["acceptRules","body", ...(post ? ["title"] : [])])]);
   const password = body.password;
   if (typeof password !== "string" || password.trim().length < 8 || password.length > 64 || password.includes("\0")) {
@@ -46,7 +47,7 @@ export function parseGuestInput(body: Input, method: string) {
   checkPublicText(title, content.body);
   if (!creating) return { ...base, action: "edit" as const, title, body: content.body };
   return { ...base, action: "create" as const, alias: guestName(body.alias), title, body: content.body,
-    category: postCategory(body.category), locale: body.locale, replyTo: body.replyTo === undefined ? undefined : idOf(body.replyTo) };
+    category: postCategory(body.category), catalog: parseCatalogLink(body.catalog), locale: body.locale, replyTo: body.replyTo === undefined ? undefined : idOf(body.replyTo) };
 }
 
 type Mutation = ReturnType<typeof parseGuestInput>;
@@ -63,11 +64,12 @@ export async function mutateGuest(input: Mutation, browserId: string) {
     // The identifier is scoped to this thread and never grants write permission.
     const suffix = hashAccountRateLimitSubject("community-thread:" + postId, browserId).slice(0, 8);
     const alias = input.alias + " #" + suffix;
+    const link = await catalogInsert(input.catalog, 8);
     const hash = await withHashBudget(() => hashPassword(password));
     if (input.post) {
       await db.$client.query(`INSERT INTO public.community_posts
-        (id, guest_alias, guest_hash, locale, category, title, body, evidence_urls, status)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,'[]','published')`, [id, alias, hash, input.locale, input.category, input.title, input.body]);
+        (id, guest_alias, guest_hash, locale, category, title, body, evidence_urls, status${link.columns})
+        VALUES ($1,$2,$3,$4,$5,$6,$7,'[]','published'${link.placeholders})`, [id, alias, hash, input.locale, input.category, input.title, input.body, ...link.values]);
     } else {
       const client = await db.$client.connect();
       try {

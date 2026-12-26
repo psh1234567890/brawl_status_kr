@@ -1,3 +1,4 @@
+import { parseCatalogLink } from "../../../../server/communityCatalog";
 import { isLocale } from "../../../../i18n/config";
 import { getAuthenticatedAccount } from "../../../../server/account";
 import { communityError, communityJson, communityMutation } from "../../../../server/communityHttp";
@@ -21,5 +22,5 @@ export async function GET(request: Request) {
   } catch (error) { return communityError(error); }
 }
 export function POST(request: Request) {
-  return communityMutation(request, { action: "post", keys: ["title", "body", "evidenceUrls", "imageIds", "locale", "acceptRules", "confirmIntent", "category"], parse: body => ({ ...validateCommunityPost(body), category: postCategory(body.category) }), check: checkCommunityImageDrafts }, createCommunityPost);
+  return communityMutation(request, { action: "post", keys: ["title", "body", "evidenceUrls", "imageIds", "locale", "acceptRules", "confirmIntent", "category", "catalog"], parse: body => ({ ...validateCommunityPost(body), catalog: parseCatalogLink(body.catalog), category: postCategory(body.category) }), check: checkCommunityImageDrafts }, createCommunityPost);
 }

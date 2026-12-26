@@ -106,7 +106,8 @@ test("votes, personal bookmarks, moderator notices and visibility across session
     await page.goto("/en");
     const section = page.getByRole("region", { name: "Popular posts" });
     await expect(async () => {
-      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      // The feed is immediately after the shortcuts. Jumping to the footer can skip the observer.
+      await page.locator("main nav").last().evaluate(nav => nav.scrollIntoView({ block: "end", behavior: "instant" }));
       await expect(section).toBeVisible({ timeout: 500 });
     }).toPass({ timeout: 8000 });
     const link = section.getByRole("link", { name: title });

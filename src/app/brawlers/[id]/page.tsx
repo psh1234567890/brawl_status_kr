@@ -1,3 +1,4 @@
+import CatalogSlot from "../../../components/community/CatalogSlot";
 import { brawlerCatalog } from "../../../server/detailCatalog";
 import type { Metadata } from "next";
 import Link from "../../../components/AppLink";
@@ -95,6 +96,7 @@ export async function BrawlerDetailPageContent({ id, locale }: { id: string; loc
         <AbilityPanel title={copy.detail.gadgets} items={brawler.gadgets ?? []} imageType="gadgets" locale={locale} emptyText={copy.detail.noData} />
         <AbilityPanel title={copy.detail.starPowers} items={brawler.starPowers ?? []} imageType="star-powers" locale={locale} emptyText={copy.detail.noData} />
       </section>
+      <CatalogSlot locale={locale} target={{ kind: "brawler", brawlerId: brawler.id }} />
     </PortalLayout>
   );
 }

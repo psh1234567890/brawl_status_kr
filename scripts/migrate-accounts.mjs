@@ -48,6 +48,10 @@ const ACCOUNT_MIGRATIONS = [
     version: "0025_community_post_actions",
     file: fileURLToPath(new URL("../drizzle/0025_community_post_actions.sql", import.meta.url)),
   },
+  {
+    version: "0026_community_catalog",
+    file: fileURLToPath(new URL("../drizzle/0026_community_catalog.sql", import.meta.url)),
+  },
 ];
 const ACCOUNT_LOCK_NAMESPACE = 9172381;
 const ACCOUNT_LOCK_ID = 3;

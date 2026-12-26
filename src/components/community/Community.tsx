@@ -140,7 +140,12 @@ export function CommunityNewPost({ locale }: { locale: Locale }) {
         : <CommunityGate locale={locale} />}
   </section>;
 }
-export function CommunityForm({ locale, userId, postId, replyTo, onSubmitted }: { locale: Locale; userId: string; postId?: string; replyTo?: string; onSubmitted: (id: string) => void }) {
+export type CatalogFields = {
+  catalog?: { mapId?: number; modeId?: string; mapTopic?: string; brawlerIds?: number[]; brawlerTopic?: string };
+  onMissing?: () => void;
+};
+
+export function CommunityForm({ locale, userId, postId, replyTo, onSubmitted, catalog, onMissing }: CatalogFields & { locale: Locale; userId: string; postId?: string; replyTo?: string; onSubmitted: (id: string) => void }) {
   const copy = getCommunityMessages(locale);
   const hints = getCommunityFormMessages(locale);
   const formId = useId();
@@ -158,7 +163,7 @@ export function CommunityForm({ locale, userId, postId, replyTo, onSubmitted }: 
     setError(""); setInvalidField("");
     const body = { expectedUserId: userId, body: String(data.get("body") ?? ""),
       imageIds: images.map(image => image.id), evidenceUrls: String(data.get("evidence") ?? "").split(/\r?\n/).map(value => value.trim()).filter(Boolean), acceptRules: true,
-      ...(postId ? { kind: "opinion", replyTo } : { title: data.get("title"), category: data.get("category"), locale }) };
+      ...(postId ? { kind: "opinion", replyTo } : { title: data.get("title"), category: data.get("category"), locale, catalog }) };
     try {
       if (postId) validateCommunityComment(body); else validateCommunityPost(body);
     } catch (cause) {
@@ -179,14 +184,17 @@ export function CommunityForm({ locale, userId, postId, replyTo, onSubmitted }: 
       const result = await communityRequest<{ id: string }>(postId ? `/api/community/posts/${postId}/comments` : "/api/community/posts", "POST", body);
       if (!isCommunityId(result.id)) throw new Error("UNAVAILABLE");
       form.reset(); setImages([]); setPhotoReset(value => value + 1); onSubmitted(result.id);
-    } catch (cause) { setError(errorMessage(cause, locale)); }
+    } catch (cause) {
+      if (cause instanceof Error && cause.message === "NOT_FOUND" && onMissing) onMissing();
+      else setError(errorMessage(cause, locale));
+    }
     finally { setBusy(false); }
   }
   const labels = getCommunityListingMessages(locale);
   const photos = <CommunityPhotoPicker key={photoReset} locale={locale} userId={userId} disabled={busy} onChange={setImages} onBusy={setUploading} />;
   const links = <label className={styles.field}>{copy.evidenceLabel}<textarea className={styles.linksInput} name="evidence" maxLength={3002} spellCheck={false} autoCapitalize="off" placeholder="https://…" aria-invalid={invalidField === "evidence"} aria-describedby={`${formId}-evidence-hint${invalidField === "evidence" ? ` ${formId}-error` : ""}`} /><small id={`${formId}-evidence-hint`}>{copy.evidenceHint}</small></label>;
   return <form className={`${styles.form} ${postId ? styles.commentForm : styles.postForm}`} noValidate onSubmit={event => void submit(event)}>
-    {!postId && <label className={styles.field}>{labels.category}<select name="category" defaultValue="free">
+    {!postId && <label className={styles.field}>{labels.category}<select name="category" defaultValue={catalog?.mapTopic === "guide" || catalog?.brawlerTopic === "setup" ? "guide" : "free"}>
       {categories.map(value => <option key={value} value={value}>{labels[value]}</option>)}
     </select></label>}
     {!postId && <label className={styles.field}>{copy.titleLabel}<input name="title" required placeholder={hints.titleHint} aria-describedby={invalidField === "title" ? `${formId}-error` : undefined} aria-invalid={invalidField === "title"} /></label>}
@@ -196,7 +204,7 @@ export function CommunityForm({ locale, userId, postId, replyTo, onSubmitted }: 
     <p className={styles.agreement}>{copy.agreement}</p>
     <CommunityRules locale={locale} />
     {error && <p id={`${formId}-error`} role="alert" className={styles.error}>{error}</p>}
-    <div className={styles.formActions}>{!postId && <Link href={localizedHref(locale, "/community")} className={styles.secondary}>{copy.back}</Link>}
+    <div className={styles.formActions}>{!postId && !catalog && <Link href={localizedHref(locale, "/community")} className={styles.secondary}>{copy.back}</Link>}
       <button className={styles.primary} type="submit" disabled={busy || uploading}>{uploading ? getCommunityImageMessages(locale).uploading : busy ? copy.loading : postId ? copy.submitComment : copy.submitPost}</button></div>
   </form>;
 }
@@ -215,7 +223,7 @@ function WithdrawButton({ entry, kind, userId, locale, onDone }: { entry: Commun
 type GuestMode<T = CommunityGuestFormProps> = T extends CommunityGuestFormProps
   ? Omit<T, "locale" | "busy" | "error" | "onSubmit" | "onCancel"> : never;
 
-function GuestEditor({ locale, form, onSaved, onCancel }: {
+export function GuestEditor({ locale, form, onSaved, onCancel, catalog, onMissing }: CatalogFields & {
   locale: Locale; form: GuestMode; onSaved: (id: string) => void; onCancel: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
@@ -228,7 +236,7 @@ function GuestEditor({ locale, form, onSaved, onCancel }: {
     setError(null);
     const method = form.mode === "edit" ? "PATCH" : form.mode === "withdraw" ? "DELETE" : "POST";
     try {
-      const result = await communityRequest<{ id?: string; status: string }>("/api/community/guest", method, payload);
+      const result = await communityRequest<{ id?: string; status: string }>("/api/community/guest", method, catalog ? { ...payload, catalog } : payload);
       const id = "target" in form ? form.target.id : result.id;
       if (!id || !isCommunityId(id) || result.status !== (method === "DELETE" ? "withdrawn" : "published")) {
         throw new Error("COMMUNITY_UNAVAILABLE");
@@ -236,7 +244,8 @@ function GuestEditor({ locale, form, onSaved, onCancel }: {
       if (getAccountSnapshot().status === "guest") onSaved(id);
       return true;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "COMMUNITY_UNAVAILABLE");
+      if (cause instanceof Error && cause.message === "NOT_FOUND" && onMissing) onMissing();
+      else setError(cause instanceof Error ? cause.message : "COMMUNITY_UNAVAILABLE");
       return false;
     }
   }

@@ -1,3 +1,4 @@
+import CatalogSlot from "../../../components/community/CatalogSlot";
 import { mapCatalog } from "../../../server/detailCatalog";
 import type { Metadata } from "next";
 import Link from "../../../components/AppLink";
@@ -103,6 +104,11 @@ export async function MapDetailPageContent({ id, locale }: { id: string; locale:
         </div>
       </section>
 
+      {map.gameMode?.id && map.gameMode.id > 0 ? (
+        <CatalogSlot locale={locale} target={{ kind: "map", mapId: map.id, modeId: String(map.gameMode.id) }}
+          recommendationHref={localizedHref(locale, "/meta") + "?" + new URLSearchParams({ map: map.name })}
+          recommendationLabel={copy.detail.action} />
+      ) : null}
       <section className="flex flex-col gap-4">
         <h2 className="text-2xl font-black text-blue-950">{copy.detail.sameModeMaps}</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

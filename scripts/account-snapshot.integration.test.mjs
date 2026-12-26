@@ -77,7 +77,7 @@ describe("account-only encrypted backup PostgreSQL integration", () => {
         const postId = randomUUID();
         const commentId = randomUUID();
         await source.query("INSERT INTO public.community_profiles (user_id, alias, rules_version) VALUES ($1, $2, 'community-v1')", [userId, index ? "Loop-000000000002" : "Loop-000000000001"]);
-        await source.query("INSERT INTO public.community_posts (id, author_id, locale, title, body, evidence_urls) VALUES ($1, $2, 'en', 'Synthetic backup report', 'Synthetic backup context only, never public.', '[\"https://youtu.be/abcdefghijk\"]')", [postId, userId]);
+        await source.query("INSERT INTO public.community_posts (id, author_id, locale, title, body, evidence_urls, map_id, mode_id, map_topic, brawler_ids, brawler_topic, patch_number) VALUES ($1, $2, 'en', 'Synthetic backup report', 'Synthetic backup context only, never public.', '[\"https://youtu.be/abcdefghijk\"]', 101, '7', 'guide', ARRAY[201], 'setup', 2)", [postId, userId]);
         await source.query("INSERT INTO public.community_comments (id, post_id, author_id, kind, body) VALUES ($1, $2, $3, 'correction', 'Synthetic correction')", [commentId, postId, userId]);
         await source.query("INSERT INTO public.community_moderation_log (id, post_id, actor_id, decision) VALUES ($1, $2, $3, 'rejected')", [randomUUID(), postId, deletedId]);
         if (index) {
@@ -126,6 +126,8 @@ describe("account-only encrypted backup PostgreSQL integration", () => {
         WHERE r.author_id IS NULL AND r.guest_hash = repeat('x',161) AND r.report_flags = 4`)).rows[0].n).toBe(1);
       expect((await restore.query("SELECT count(*)::int AS count FROM public.community_images")).rows[0].count).toBe(2);
       run(process.execPath, ["scripts/migrate-accounts.mjs"], { ...env, ACCOUNT_MIGRATION_DATABASE_URL: restoreUrl.toString() });
+      expect((await restore.query("SELECT map_id,mode_id,map_topic,brawler_ids,brawler_topic,patch_number FROM community_posts WHERE author_id=$1",[survivorId])).rows)
+        .toEqual([{map_id:101,mode_id:"7",map_topic:"guide",brawler_ids:[201],brawler_topic:"setup",patch_number:2}]);
       expect((await restore.query("SELECT count(*)::int AS n FROM community_post_actions")).rows[0].n).toBe(4);
       const result = await applyDeletionManifest(restore, manifest, secret, new Date(), { revokeRestoredAuthentication: true });
       expect((await restore.query("SELECT user_id,action FROM community_post_actions")).rows).toEqual([{ user_id: survivorId, action: "bookmark" }]);

@@ -1,4 +1,5 @@
 import "server-only";
+import { catalogInsert, type CatalogLink } from "./communityCatalog";
 import { randomBytes, randomUUID } from "node:crypto";
 import { db } from "../db";
 import type { Locale } from "../i18n/config";
@@ -111,14 +112,15 @@ export async function readCommunityPost(id: string, viewer?: string, page = 1) {
     ...(enabled && result.rows[0].status === "published" ? { engagement: actionView(result.rows[0],viewer) } : {}),
     comments: comments.rows.slice(0, 50).map(row => dto(row, viewer)), hasMoreComments: comments.rows.length > 50 };
 }
-export async function createCommunityPost(userId: string, input: ReturnType<typeof validateCommunityPost> & { category?: Category }) {
+export async function createCommunityPost(userId: string, input: ReturnType<typeof validateCommunityPost> & { category?: Category; catalog?: CatalogLink }) {
+  const link = await catalogInsert(input.catalog, 8);
   if (input.category === "team") checkPublicText(input.title, input.body);
   const client = await db.$client.connect();
   try {
     await client.query("BEGIN");
     await client.query("INSERT INTO public.community_profiles (user_id, alias, rules_version) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET rules_version = EXCLUDED.rules_version, accepted_at = now()", [userId, "Loop-" + randomBytes(6).toString("hex").toUpperCase(), COMMUNITY_RULES_VERSION]);
     const id = randomUUID();
-    await client.query("INSERT INTO public.community_posts (id, author_id, locale, title, body, evidence_urls, status, category) VALUES ($1, $2, $3, $4, $5, $6::jsonb, 'published', $7)", [id, userId, input.locale, input.title, input.body, JSON.stringify(input.evidenceUrls), input.category ?? "free"]);
+    await client.query(`INSERT INTO public.community_posts (id, author_id, locale, title, body, evidence_urls, status, category${link.columns}) VALUES ($1, $2, $3, $4, $5, $6::jsonb, 'published', $7${link.placeholders})`, [id, userId, input.locale, input.title, input.body, JSON.stringify(input.evidenceUrls), input.category ?? "free", ...link.values]);
     await attachCommunityImages(client, userId, input.imageIds, "post", id);
     await client.query("COMMIT");
     return { id, status: "published" as const };

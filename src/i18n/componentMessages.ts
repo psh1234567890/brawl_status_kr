@@ -20,7 +20,7 @@ const koDeepCopy = {
   },
   battleLog: {
     title: "전투 기록",
-    description: "최근 최대 25경기를 표시합니다. 친선 경기는 목록에만 표시됩니다.",
+    description: "최근 최대 25전. 친선 경기는 목록에만 표시해요.",
     shown: "표시",
     winRate: "승률",
     wins: "승리",

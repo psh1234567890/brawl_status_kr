@@ -791,7 +791,7 @@ test("meta recommends from the most recently searched player's owned brawlers", 
 
   await page.goto("/meta?map=Hard%20Rock%20Mine");
   const personalized = page
-    .getByRole("heading", { level: 3, name: "플레이어 보유 브롤러 추천" })
+    .getByRole("heading", { level: 3, name: "보유 브롤러 추천" })
     .locator("xpath=ancestor::section[1]");
   await expect(personalized).toContainText("Owned Picks Player");
   await expect(personalized).toContainText("외부 서비스의 일시적인 장애로 최근 정상 조회 데이터를 표시합니다.");

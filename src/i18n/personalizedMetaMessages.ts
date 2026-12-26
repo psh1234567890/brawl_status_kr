@@ -27,10 +27,10 @@ type PersonalizedMetaCopy = {
 
 export const personalizedMetaMessages: Record<Locale, PersonalizedMetaCopy> = {
   ko: {
-    title: "플레이어 보유 브롤러 추천",
-    description: "선택한 플레이어를 우선 사용하고, 없으면 계정 대표 태그, 그다음 최근 검색 플레이어를 기준으로 합니다. 태그는 소유권 인증이 아닙니다.",
+    title: "보유 브롤러 추천",
+    description: "선택한 플레이어, 계정 대표 태그, 최근 검색 순서로 추천해요. 태그는 소유권 인증이 아닙니다.",
     sourceLabels: { selected: "선택한 플레이어", default: "계정 대표 태그 · 소유권 미인증", recent: "최근 검색한 플레이어" },
-    noPlayer: "플레이어를 검색하면 해당 플레이어의 보유 브롤러를 기준으로 추천합니다.",
+    noPlayer: "태그를 검색하면 보유 브롤러를 추천해요.",
     searchPlayer: "플레이어 검색하기",
     loading: "플레이어 정보를 불러오는 중...",
     unavailable: "이 플레이어 정보를 불러오지 못했습니다.",

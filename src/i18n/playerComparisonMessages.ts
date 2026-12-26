@@ -31,13 +31,13 @@ const en = {
   freshnessStale: "Cached profile (possibly out of date)", tag: "Tag", notAvailable: "—",
 };
 const ko: typeof en = {
-  title: "플레이어 비교", eyebrow: "플레이어 VS 플레이어",
-  description: "두 플레이어 태그를 입력해 트로피, 승수, 브롤러 육성 상태와 경쟁전 기록을 나란히 비교해 봐.",
+  title: "친구와 비교", eyebrow: "플레이어 VS 플레이어",
+  description: "태그 두 개로 트로피, 승수, 브롤러 육성, 경쟁전 기록을 비교해요.",
   playerLabel: "플레이어 {side}",
   first: "플레이어 A 태그", second: "플레이어 B 태그", action: "비교하기", busy: "비교 중…",
   invalid: "서로 다른 올바른 플레이어 태그 두 개를 입력해 줘.", failed: "프로필을 불러오지 못했어.",
   retry: "다시 비교", share: "비교 링크 복사", copied: "링크 복사 완료", copyFailed: "링크를 복사하지 못했어.",
-  intro: "두 플레이어 태그를 입력하면 비교 결과가 표시돼.", stats: "프로필 비교",
+  intro: "비교할 태그 두 개를 입력해요.", stats: "프로필 비교",
   trophy: "현재 트로피", peak: "최고 트로피", victory3: "3대3 승리", solo: "솔로 승리",
   duo: "듀오 승리", owned: "보유 브롤러", max: "11레벨 브롤러",
   power: "파워 강화 진행률", coins: "11레벨까지 필요 코인",

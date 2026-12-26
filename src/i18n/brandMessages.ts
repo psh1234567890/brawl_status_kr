@@ -1,7 +1,7 @@
 import type { Locale } from "./config";
 
 const messages = {
-  ko: ["내 전적,\n바로 확인.", "태그 하나로 전적, 브롤러, 성장 기록까지.", "내 태그는 어디에?", "브롤스타즈에서 왼쪽 위 프로필을 눌러요. 이름 아래 #으로 시작하는 코드가 내 태그예요.", "잠깐, 한 판만!", "몇 명까지\n기억해?", "생각나는 브롤러 이름을 쭉 적어 봐요.", "친구랑 나란히.", "트로피부터 보유 브롤러까지, 두 계정을 한눈에.", "다음 판 준비", "전적", "도감"],
+  ko: ["내 전적,\n바로 확인.", "태그 하나로 전적, 브롤러, 성장 기록까지.", "태그 찾기", "게임의 왼쪽 위 프로필에서 이름 아래 # 태그를 확인해요.", "잠깐, 한 판만!", "몇 명까지\n기억해?", "생각나는 브롤러 이름을 쭉 적어 봐요.", "친구와 비교", "트로피와 보유 브롤러를 비교해요.", "다음 판 준비", "전적", "도감"],
   en: ["Your stats.\nRight here.", "One tag. Your battles, Brawlers and progress.", "Where is my tag?", "Open Brawl Stars and tap your profile in the top left. Your tag starts with # below your name.", "Got a minute?", "Name the\nBrawlers.", "How many can you remember?", "You. Your friend.", "Trophies, Brawlers and upgrades. Side by side.", "Ready for the next match?", "Stats", "Brawlers"],
   ja: ["戦績を、\nすぐに確認。", "タグひとつで戦績も、ブロウラーも、成長記録も。", "タグはどこ？", "ブロスタの左上のプロフィールを開こう。名前の下にある # から始まるコードがタグです。", "ちょっと、一勝負！", "何人まで\n覚えてる？", "思い出せるブロウラーの名前を書いてみよう。", "友達と並べて。", "トロフィーも所持ブロウラーも、2人分を一目で。", "次のバトルに備えよう", "戦績", "図鑑"],
   "pt-br": ["Seu perfil.\nBem aqui.", "Uma tag. Batalhas, brawlers e progresso.", "Onde está minha tag?", "Abra seu perfil no canto superior esquerdo do Brawl Stars. A tag começa com # abaixo do nome.", "Tem um minuto?", "Quantos você\nlembra?", "Escreva os nomes dos brawlers que lembrar.", "Você e seu amigo.", "Troféus, brawlers e melhorias, lado a lado.", "Prepare a próxima partida", "Perfil", "Brawlers"],

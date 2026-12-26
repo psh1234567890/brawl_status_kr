@@ -23,7 +23,7 @@ const koCatalog = {
     list: {
       title: "맵 도감",
       eyebrow: "맵 도감",
-      description: "브롤스타즈 맵 목록을 이미지, 게임모드, 최근 활성 여부와 함께 확인합니다. 현재 맵 로테이션과 각 맵의 DB 기반 추천 브롤러로 바로 이어갈 수 있습니다.",
+      description: "맵 이미지와 모드, 최근 활성 정보를 확인하고 로테이션과 추천으로 이동해요.",
       action: "현재 로테이션",
       totalMaps: "전체 맵",
       activeMaps: "활성 맵",
@@ -33,7 +33,7 @@ const koCatalog = {
       detailView: "상세 보기",
     },
     detail: {
-      description: "Brawlify 맵 데이터를 기반으로 표시하는 맵 상세 정보입니다. 저장된 전투 표본이 쌓이면 맵별 브롤러 추천 페이지에서 우리 DB 기반 추천 브롤러를 함께 확인할 수 있습니다.",
+      description: "출처는 Brawlify예요. 저장된 전투 표본이 쌓이면 맵별 추천을 확인할 수 있어요.",
       action: "DB 추천 보기",
       mapId: "맵 ID",
       gameMode: "게임모드",
@@ -52,7 +52,7 @@ const koCatalog = {
     list: {
       title: "브롤러 도감",
       eyebrow: "브롤러 명단",
-      description: "브롤스타즈에 출시된 전체 브롤러 목록을 이름, 희귀도와 역할별로 찾아보고 상세 정보, 가젯과 스타파워를 확인합니다. 플레이어 검색 화면에서는 실제 보유 상태와 승률도 함께 볼 수 있습니다.",
+      description: "이름·희귀도·역할로 브롤러를 찾아요. 가젯과 스타파워는 상세에서, 보유 여부와 승률은 전적에서 볼 수 있어요.",
       action: "내 브롤러 보기",
       totalBrawlers: "전체 브롤러",
       releasedBrawlers: "출시 브롤러",
@@ -87,7 +87,7 @@ const koCatalog = {
     list: {
       title: "게임모드 도감",
       eyebrow: "모드 도감",
-      description: "모드별 목표와 설명을 빠르게 확인할 수 있는 도감입니다. 맵 도감과 로테이션 페이지로 이어서 현재 플레이할 맵까지 확인할 수 있습니다.",
+      description: "모드별 목표를 보고 맵 도감과 현재 로테이션으로 이동해요.",
       action: "맵 도감",
       totalModes: "전체 모드",
       activeModes: "활성 모드",

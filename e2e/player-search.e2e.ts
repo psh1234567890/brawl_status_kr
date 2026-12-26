@@ -130,7 +130,7 @@ test("selected player survives full rotation, recommendation filters, reload, an
   await allEvents.click();
   await expect(page).toHaveURL(`/events?tag=${tag}`);
   await page.getByTestId("current-maps").getByRole("link", { name: /추천 브롤러 보기/ }).click();
-  const owned = page.getByRole("heading", { name: "플레이어 보유 브롤러 추천", exact: true }).locator("xpath=ancestor::section[1]");
+  const owned = page.getByRole("heading", { name: "보유 브롤러 추천", exact: true }).locator("xpath=ancestor::section[1]");
   await expect(owned).toContainText("E2E Player");
   await expect(owned).toContainText(`#${tag}`);
   await page.getByRole("combobox", { name: "최소 표본", exact: true }).selectOption("20");
@@ -170,7 +170,7 @@ test("a shared selected-player URL overrides account and recent tags on a cold p
       winRate: 60, score: 48, confidence: "MEDIUM", confidenceScore: 40 },
   ] }] }));
   await page.goto(`/meta?map=Hard+Rock+Mine&tag=%23${tag.toLowerCase()}`);
-  const owned = page.getByRole("heading", { name: "플레이어 보유 브롤러 추천", exact: true }).locator("xpath=ancestor::section[1]");
+  const owned = page.getByRole("heading", { name: "보유 브롤러 추천", exact: true }).locator("xpath=ancestor::section[1]");
   await expect(owned).toContainText("Shared selected player");
   await expect(owned).toContainText(`#${tag}`);
   await expect(page.getByRole("button", { name: /Recommendation QA/ })).toBeVisible();

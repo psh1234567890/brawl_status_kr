@@ -105,7 +105,7 @@ export async function MapDetailPageContent({ id, locale }: { id: string; locale:
       </section>
 
       {map.gameMode?.id && map.gameMode.id > 0 ? (
-        <CatalogSlot locale={locale} target={{ kind: "map", mapId: map.id, modeId: String(map.gameMode.id) }}
+        <CatalogSlot locale={locale} labels={{ map:displayName, mode:displayMode }} target={{ kind: "map", mapId: map.id, modeId: String(map.gameMode.id) }}
           recommendationHref={localizedHref(locale, "/meta") + "?" + new URLSearchParams({ map: map.name })}
           recommendationLabel={copy.detail.action} />
       ) : null}

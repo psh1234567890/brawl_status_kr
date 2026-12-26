@@ -9,6 +9,8 @@ import { parsePublicProfiles, publicProfileSnapshot, rememberPublicProfile, subs
 import { profileReturnMessages } from "../i18n/profileReturnMessages";
 import { HomeSearchControls, HomeBottomNavigation } from "./brand/HomeSearchControls";
 import StatSymbol from "../components/StatSymbol";
+import { profileCard } from "../utils/communityGameSources";
+import GameCardSlot from "./community/GameCardSlot";
 import PlayerProfile from "../components/PlayerProfile";
 import { useEarlyInput } from "../hooks/useEarlyInput";
 import { usePlayerSearch } from "../hooks/usePlayerSearch";
@@ -300,6 +302,9 @@ export default function Home({ locale, catalog }: { locale: Locale; catalog: Cat
                 </>
               }
             />
+            <GameCardSlot key={normalizedCurrentTag} locale={locale}
+              sources={[{ card:profileCard(search.playerData) }]}
+              onOpenLatest={() => runSearch(normalizedCurrentTag)} />
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
             <div className="min-w-0">
 
@@ -416,6 +421,7 @@ export default function Home({ locale, catalog }: { locale: Locale; catalog: Cat
         {selectedBattle ? (
           <BattleDetailsModal
             battle={selectedBattle}
+            playerTag={normalizedCurrentTag}
             locale={locale}
             onClose={() => setSelectedBattle(null)}
             onSelectPlayer={(playerTag) => {

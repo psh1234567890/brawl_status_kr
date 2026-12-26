@@ -1,5 +1,7 @@
 "use client";
 
+import GameCardSlot from "./community/GameCardSlot";
+import { battleCards } from "../utils/communityGameSources";
 import { useEffect } from "react";
 import type { Locale } from "../i18n/config";
 import { getComponentMessages } from "../i18n/componentMessages";
@@ -23,6 +25,7 @@ import StatSymbol from "./StatSymbol";
 
 interface BattleDetailsModalProps {
   battle: BattleLogItem;
+  playerTag?: string;
   onClose: () => void;
   onSelectPlayer: (tag: string) => void;
   locale?: Locale;
@@ -30,6 +33,7 @@ interface BattleDetailsModalProps {
 
 export default function BattleDetailsModal({
   battle,
+  playerTag,
   onClose,
   onSelectPlayer,
   locale = "ko",
@@ -86,6 +90,19 @@ export default function BattleDetailsModal({
             ) : null}
           </div>
         </header>
+        {playerTag && <GameCardSlot key={battle.battleTime} locale={locale} sources={battleCards(battle,playerTag).map(card => {
+          const members = [...(battle.battle.teams ?? []).flat(), ...(battle.battle.players ?? [])];
+          const name = (id:number) => {
+            const brawler = members.map(getPrimaryBrawler).find(b => b?.id === id);
+            return brawler?.name ? translateBrawlerName(brawler.name,locale) : String(id);
+          };
+          return {card, labels:card.kind === "team" ? { team:card.brawlerIds.map(name) }
+            : card.kind === "battle" ? {
+              mode:card.modeId && battle.event.mode ? translateModeName(battle.event.mode,locale) : undefined,
+              map:card.mapId && battle.event.map ? translateMapName(battle.event.map,locale) : undefined,
+              brawler:card.brawlerId ? name(card.brawlerId) : undefined,
+            } : {} };
+        })} />}
 
         <div className="mt-5">
           {battle.battle.teams?.length ? (

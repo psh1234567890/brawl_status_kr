@@ -61,9 +61,9 @@ export function projectCommunityShareCard(
   availableFields: readonly CommunityShareField[], selectedFields: readonly CommunityShareField[],
 ) {
   const copy = getCommunityShareMessages(locale);
-  const { battleLog: battle, brawlerDetails: build } = getComponentMessages(locale);
+  const { battleLog: battle, brawlerDetails: build, profile } = getComponentMessages(locale);
   const fieldLabels: Record<CommunityShareField, string> = {
-    trophies: battle.trophies, victories: battle.wins, modeId: battle.mode, mapId: battle.map,
+    trophies: battle.trophies, victories: profile.victories3v3, modeId: battle.mode, mapId: battle.map,
     result: battle.result, brawlerId: battle.brawler, trophyChange: copy.trophyChange,
     brawlerIds: copy.team, gadgetId: build.gadgets, starPowerId: build.starPowers, gearIds: build.gears,
   };

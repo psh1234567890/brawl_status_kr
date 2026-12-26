@@ -22,6 +22,7 @@ import type { CommunityPostViewer } from "./CommunityPostActions";
 import type { CommunityReportPayload } from "./CommunityGuestActions";
 import styles from "./community.module.css";
 
+const GameCardPublished = dynamic(() => import("./GameCardPublished"));
 const PostActions = dynamic(() => import("./CommunityPostActions"));
 const CommentThread = dynamic(() => import("./CommunityThread"));
 const GuestForm = dynamic(() => import("./CommunityGuestForm"));
@@ -379,6 +380,8 @@ function Thread({ id, locale, scope, viewerVersion, userId, guest, enabled, canW
     {result.error && <p role="alert" className={styles.error}>{copy.unavailable}</p>}
     {post && <><article className={styles.postArticle}>
       {entryContent(post, "post", post.isOwner && post.status === "published" && <p role="status" className={styles.success}>{copy.postSent}</p>)}
+      {post.gameCard && <GameCardPublished locale={locale} card={post.gameCard} labels={post.gameCardLabels}
+        id={post.id} onUnavailable={() => refresh()} />}
       {engagement && !(post.authorType === "guest" && muted.has(threadKey(post))) &&
         <PostActions locale={locale} viewerVersion={viewerVersion} busy={false}
           publicPost={{ id, status: post.status, recommendationCount: engagement.recommendationCount }}

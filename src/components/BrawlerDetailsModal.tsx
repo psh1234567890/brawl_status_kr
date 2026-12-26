@@ -1,5 +1,7 @@
 "use client";
 
+import GameCardSlot from "./community/GameCardSlot";
+
 import { useEffect } from "react";
 import { numberLocales, type Locale } from "../i18n/config";
 import { getComponentMessages } from "../i18n/componentMessages";
@@ -112,6 +114,11 @@ export default function BrawlerDetailsModal({
           <MiniMetric label={copy.starPowers} value={formatOwnedCount(locale, brawler.starPowers?.length ?? 0)} icon="super" />
         </div>
 
+        <GameCardSlot locale={locale} sources={[
+          {card:{ kind:"brawler", brawlerId:brawler.id }, labels:{ brawler:displayName }},
+          {card:{ kind:"build", brawlerId:brawler.id }, labels:{ brawler:displayName },
+            equipment:{ gadgets:brawler.gadgets, starPowers:brawler.starPowers, gears:brawler.gears }},
+        ]} />
         <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
           <div className="min-w-0 space-y-4">
             <section className="rounded-xl border border-slate-200 bg-slate-50 p-4">

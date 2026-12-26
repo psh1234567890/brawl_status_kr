@@ -64,6 +64,7 @@ test("extracts only the selected combatant and their three brawler IDs, never na
     {kind:"team",brawlerIds:[201,202,203]}]);
   expect(JSON.stringify(cards)).not.toMatch(/private|#PP/);
   expect(battleCards({...source,battle:{},event:{}},"pp1")).toEqual([]);
+  expect(battleCards({...source,event:{mode:"gemGrab"}},"pp1")[0]).toMatchObject({ modeId:"48000000" });
   expect(packGameCard(cards[0])).toEqual([2,101,null,202,1,-8]);
   const player = {tag:"#PP1", name:"private", trophies:1, "3vs3Victories":3};
   expect(profileCard(player)).toEqual({ kind:"profile", trophies:1, victories:3 });

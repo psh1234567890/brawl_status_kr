@@ -1,0 +1,77 @@
+.section, .actions, .thread {
+  min-width: 0;
+  color: var(--community-engagement-text, #232238);
+  overflow-wrap: anywhere;
+}
+
+.section {
+  padding: clamp(12px, 3vw, 20px);
+  border: 1px solid #ded9e9;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.heading, .controls, .meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.heading { justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.heading h2 { margin: 0; font-size: 1.15rem; }
+.controls { min-width: 0; }
+.controls button, button.reply {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 12px;
+  border: 1px solid #bbb0ce;
+  border-radius: 8px;
+  background: #fff;
+  color: #3d2d66;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.controls button[aria-pressed="true"] {
+  color: #fff;
+  background: #5842ce;
+  border-color: #5842ce;
+}
+.controls button:disabled { opacity: .74; cursor: default; }
+:is(.controls button, .postLink, button.reply):focus-visible {
+  outline: 2px solid #5842ce;
+  outline-offset: 2px;
+}
+
+.posts, .thread, .replies {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.post { display: grid; gap: 5px; padding: 12px 0; border-bottom: 1px solid #ded9e9; }
+.post:last-child { padding-bottom: 0; border-bottom: 0; }
+.postLink { width: fit-content; max-width: 100%; font-weight: 750; text-decoration: none; color: #30244b; }
+.postLink:hover { text-decoration: underline; }
+.meta { gap: 4px 9px; color: #605873; font-size: .84rem; }
+.meta bdi { color: #3a304c; }
+.badge { padding: 2px 6px; border-radius: 5px; background: #eee8ff; color: #493a76; }
+.notice, .error { margin: 6px 0; }
+.notice { color: #605873; }
+.error { color: #991e30; }
+.actions { display: grid; gap: 6px; }
+.actions p { margin: 0; }
+.thread { display: grid; gap: 12px; }
+.comment { display: grid; min-width: 0; gap: 8px; }
+.commentBody { white-space: pre-wrap; }
+.thread > li + li { border-top: 1px solid #ded9e9; padding-top: 12px; }
+.replies, .unattached {
+  display: grid;
+  gap: 12px;
+  border-inline-start: 2px solid #d8ceeb;
+  padding-inline-start: clamp(8px, 3vw, 18px);
+}
+
+.reply { justify-self: start; }
+.replyRegion:empty { display: none; }

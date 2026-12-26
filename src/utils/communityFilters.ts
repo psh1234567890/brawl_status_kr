@@ -19,7 +19,7 @@ export function listingFilters(params: URLSearchParams) {
   const query = (params.get("query") ?? "").trim().normalize(field === "author" ? "NFC" : "NFKC");
   if (query.length > 80 || /[\p{Cc}\p{Cf}]/u.test(query)) throw new CommunityError(400, "INVALID_BODY");
   return {
-    category: option(["all", ...categories] as const, params.get("category") ?? undefined),
+    category: option(["all", "popular", ...categories] as const, params.get("category") ?? undefined),
     field,
     sort: option(["latest","byComments","recommended"] as const, params.get("sort") ?? undefined),
     query,

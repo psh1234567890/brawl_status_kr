@@ -18,9 +18,12 @@ import CommunityListing, { type CommunityListingFilters, type CommunityListingPo
 import { categories } from "../../utils/communityFilters";
 import { contactWarnings, getCommunityListingMessages, guestLabels, guestVisibility } from "../../i18n/communityListingMessages";
 import type { CommunityGuestFormProps, CommunityGuestPayload } from "./CommunityGuestForm";
+import type { CommunityPostViewer } from "./CommunityPostActions";
 import type { CommunityReportPayload } from "./CommunityGuestActions";
 import styles from "./community.module.css";
 
+const PostActions = dynamic(() => import("./CommunityPostActions"));
+const CommentThread = dynamic(() => import("./CommunityThread"));
 const GuestForm = dynamic(() => import("./CommunityGuestForm"));
 const GuestActions = dynamic(() => import("./CommunityGuestActions"));
 
@@ -92,10 +95,12 @@ function errorMessage(error: unknown, locale: Locale) {
 export function CommunityBoard({ locale }: { locale: Locale }) {
   const account = useAccount();
   const userId = account.status === "account" ? account.account?.id : undefined;
-  return <Board key={locale} locale={locale} userId={userId} />;
+  return <Board key={locale} locale={locale} userId={userId}
+    ranking={!!account.communityEngagementEnabled && (account.status === "guest" || account.status === "account")}
+    canBookmark={!!account.account?.onboardingComplete} />;
 }
 
-function Board({ locale, userId }: { locale: Locale; userId?: string }) {
+function Board({ locale, userId, ranking, canBookmark }: { locale: Locale; userId?: string; ranking: boolean; canBookmark: boolean }) {
   const [filters, setFilters] = useState<CommunityListingFilters>({
     category: "all", sort: "latest", field: "title", query: "", mine: false, page: 1,
   });
@@ -104,15 +109,19 @@ function Board({ locale, userId }: { locale: Locale; userId?: string }) {
   const [owner, setOwner] = useState(userId);
   if (owner !== userId) {
     setOwner(userId);
-    if (filters.mine) setFilters({ category: "all", sort: "latest", field: "title", query: "", mine: false, page: 1 });
+    if (filters.mine || filters.bookmarks) setFilters({ category: "all", sort: "latest", field: "title", query: "", mine: false, page: 1 });
+  }
+  if ((!ranking && (filters.category === "popular" || filters.sort === "recommended")) || (filters.bookmarks && (!canBookmark || !ranking))) {
+    setFilters({ category: "all", sort: "latest", field: "title", query: "", mine: false, page: 1 });
   }
   const params = new URLSearchParams({ locale, page: String(filters.page), summary: "1",
     category: filters.category, sort: filters.sort, field: filters.field, query: filters.query });
   if (userId && filters.mine) params.set("mine", "1");
   const result = useCommunityRead<{ posts: CommunityListingPost[]; hasMore: boolean }>(
-    "/api/community/posts?" + params, filters.mine && userId ? userId : "public");
+    (filters.bookmarks ? "/api/community/bookmarks?" : "/api/community/posts?") + params,
+    (filters.mine || filters.bookmarks) && userId ? userId : "public");
   return <section className={styles.content}>
-    <CommunityListing key={filters.mine ? userId : "public"} locale={locale} filters={filters} posts={result.data?.posts ?? []}
+    <CommunityListing rankingEnabled={ranking} showBookmarks={canBookmark} key={filters.mine || filters.bookmarks ? userId : "public"} locale={locale} filters={filters} posts={result.data?.posts ?? []}
       status={result.loading ? "loading" : result.error ? "error" : "ready"}
       hasMore={!!result.data?.hasMore} canShowMine={!!userId} onChange={setFilters} onRetry={result.refresh} />
     {!userId && <CommunityGate locale={locale} />}
@@ -251,12 +260,14 @@ export function CommunityPost({ id, locale }: { id: string; locale: Locale }) {
   const canWrite = !!memberId && !!account.account?.onboardingComplete;
   const enabled = guest || (canWrite && account.communityGuestEnabled === true);
   const scope = memberId ?? account.status;
+  const [session, setSession] = useState({ scope, version: 0 });
+  if (session.scope !== scope) setSession({ scope, version: session.version + 1 });
   return <Thread key={JSON.stringify([id, locale, scope, enabled])} id={id} locale={locale}
-    scope={scope} userId={memberId} guest={guest} enabled={enabled} canWrite={canWrite} />;
+    scope={scope} viewerVersion={session.version} userId={memberId} guest={guest} enabled={enabled} canWrite={canWrite} />;
 }
 
-function Thread({ id, locale, scope, userId, guest, enabled, canWrite }: {
-  id: string; locale: Locale; scope: string; userId?: string; guest: boolean; enabled: boolean; canWrite: boolean;
+function Thread({ id, locale, scope, viewerVersion, userId, guest, enabled, canWrite }: {
+  id: string; locale: Locale; scope: string; viewerVersion: number; userId?: string; guest: boolean; enabled: boolean; canWrite: boolean;
 }) {
   const copy = getCommunityMessages(locale);
   const labels = getCommunityGuestMessages(locale);
@@ -265,9 +276,20 @@ function Thread({ id, locale, scope, userId, guest, enabled, canWrite }: {
   const [editing, setEditing] = useState<{ id: string; mode: "reply" | "edit" | "withdraw" } | null>(null);
   const [commentPage, setCommentPage] = useState(1);
   const [sent, setSent] = useState(false);
-  const result = useCommunityRead<{ post: CommunityEntry; comments: CommunityEntry[]; hasMoreComments: boolean }>(
+  const result = useCommunityRead<{ post: CommunityEntry; comments: CommunityEntry[]; hasMoreComments: boolean;
+    engagement?: { viewer: CommunityPostViewer; recommendationCount: number } }>(
     `/api/community/posts/${id}?commentPage=${commentPage}`, scope);
   const post = result.data?.post;
+  const engagement = result.data?.engagement;
+  const grouped = !!engagement && post?.status === "published";
+  const comments = result.data?.comments ?? [];
+  const threadKey = (entry: CommunityEntry) => entry.alias.match(/#[a-f0-9]{8}$/)?.[0] ?? entry.alias;
+  async function changeAction<T>(values: { recommended: boolean } | { bookmarked: boolean }): Promise<T | { error: string }> {
+    if (!userId || getAccountSnapshot().account?.id !== userId) return { error: "ACCOUNT_MISMATCH" };
+    try {
+      return await communityRequest<T>("/api/community/posts/" + id + "/actions", "PUT", { expectedUserId: userId, ...values });
+    } catch (error) { return { error: error instanceof Error ? error.message : "COMMUNITY_UNAVAILABLE" }; }
+  }
   const aliases = new Map(result.data?.comments.map(item => [item.id, item.alias]));
   function refresh(newComment = false) {
     setEditing(null);
@@ -282,7 +304,8 @@ function Thread({ id, locale, scope, userId, guest, enabled, canWrite }: {
   }
   function entryContent(entry: CommunityEntry, kind: "post" | "comment", children?: ReactNode) {
     const isGuest = entry.authorType === "guest";
-    const author = entry.alias.match(/#[a-f0-9]{8}$/)?.[0] ?? entry.alias;
+    const author = threadKey(entry);
+    const nested = grouped && kind === "comment" && entry.status === "published";
     const blocked = isGuest && muted.has(author);
     const published = post?.status === "published" && entry.status === "published";
     const active = editing?.id === entry.id ? editing.mode : null;
@@ -297,8 +320,9 @@ function Thread({ id, locale, scope, userId, guest, enabled, canWrite }: {
     }
     const content = <>
       {kind === "post" && <h2>{entry.title}</h2>}
-      <EntryMeta entry={entry} locale={locale} badges={!enabled} />
-      {entry.replyTo && <p className={styles.notice}>↳ {aliases.get(entry.replyTo) ?? copy.comments}</p>}
+      {!nested && <EntryMeta entry={entry} locale={locale} badges={!enabled} />}
+      {nested && entry.kind === "correction" && <strong>{copy.correction}</strong>}
+      {!nested && entry.replyTo && <p className={styles.notice}>↳ {aliases.get(entry.replyTo) ?? copy.comments}</p>}
       {children}
       <EvidencePhotos images={entry.images} locale={locale} />
       <div className={styles.body}>{entry.body}</div>
@@ -314,11 +338,11 @@ function Thread({ id, locale, scope, userId, guest, enabled, canWrite }: {
         {guestVisibility[locale][blocked ? 1 : 0]}
       </button>}
     </>;
-    const allowReply = published && kind === "comment" && !entry.replyTo;
+    const allowReply = !nested && published && kind === "comment" && !entry.replyTo;
     const allowEdit = guest && published && isGuest;
     const cancel = () => setEditing(null);
     return <>
-      <GuestActions locale={locale} entry={{ ...target, authorType: entry.authorType ?? "member", status: entry.status }}
+      <GuestActions locale={locale} hideBadge={nested} entry={{ ...target, authorType: entry.authorType ?? "member", status: entry.status }}
         blocked={blocked} onBlockChange={isGuest ? changeBlock : undefined}
         onReport={published && !entry.isOwner ? reportEntry : undefined}
         onEdit={allowEdit ? () => setEditing({ id: entry.id, mode: "edit" }) : undefined}
@@ -346,8 +370,29 @@ function Thread({ id, locale, scope, userId, guest, enabled, canWrite }: {
     {result.error && <p role="alert" className={styles.error}>{copy.unavailable}</p>}
     {post && <><article className={styles.postArticle}>
       {entryContent(post, "post", post.isOwner && post.status === "published" && <p role="status" className={styles.success}>{copy.postSent}</p>)}
+      {engagement && !(post.authorType === "guest" && muted.has(threadKey(post))) &&
+        <PostActions locale={locale} viewerVersion={viewerVersion} busy={false}
+          publicPost={{ id, status: post.status, recommendationCount: engagement.recommendationCount }}
+          viewer={userId && canWrite && engagement.viewer.state === "member" ? engagement.viewer : { state: "guest" }}
+          onRecommend={recommended => changeAction<{ recommended: boolean; recommendationCount: number }>({ recommended })}
+          onBookmark={bookmarked => changeAction<{ bookmarked: boolean }>({ bookmarked })}
+          onSignIn={() => router.push(localizedHref(locale, "/account"))}
+          onUnavailable={() => refresh()} />}
     </article><section className={styles.comments} aria-label={copy.comments}><h2>{copy.comments} {formatItems(locale, post.commentCount)}</h2>
-      {result.data?.comments.map(comment => <article key={comment.id} className={styles.comment} data-kind={comment.kind}>
+      {grouped && <CommentThread locale={locale} postId={id} entries={comments}
+        blockedIds={comments.filter(c => c.authorType === "guest" && muted.has(threadKey(c))).map(c => c.id)}
+        activeReplyTo={editing?.mode === "reply" ? editing.id : null}
+        onReply={guest || canWrite ? parentId => setEditing(editing?.mode === "reply" && editing.id === parentId
+          ? null : { id: parentId, mode: "reply" }) : undefined}
+        renderComment={entry => entryContent(entry, "comment")}
+        renderBlocked={commentId => <button type="button" className={styles.secondary} onClick={() => {
+          const entry = comments.find(c => c.id === commentId);
+          if (entry) setMuted(previous => { const next = new Set(previous); next.delete(threadKey(entry)); return next; });
+        }}>{labels.unblock}</button>}
+        renderReply={parentId => guest
+          ? <GuestEditor locale={locale} form={{ mode:"reply", postId:id, replyTo:parentId }} onCancel={() => setEditing(null)} onSaved={() => refresh(true)} />
+          : userId && <CommunityForm locale={locale} userId={userId} postId={id} replyTo={parentId} onSubmitted={() => refresh(true)} />} />}
+      {comments.filter(c => !grouped || c.status !== "published").map(comment => <article key={comment.id} className={styles.comment} data-kind={comment.kind}>
         {entryContent(comment, "comment")}
       </article>)}
       <div className={styles.pager}>
@@ -387,17 +432,31 @@ function ModerationEntry({ entry, kind, userId, onDone }: { entry: CommunityAdmi
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError("");
     const data = new FormData(event.currentTarget);
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    if (submitter instanceof HTMLButtonElement && submitter.name === "pin") {
+      try {
+        await communityRequest("/api/admin/community/pin", "PUT", { expectedUserId: userId, id: entry.id,
+          revision: entry.revision, pinned: !entry.pinned, note: data.get("note") });
+        onDone();
+      } catch { setError("공지 상태가 바뀌었거나 권한이 없습니다. 새로고침 후 확인하세요."); }
+      finally { setBusy(false); }
+      return;
+    }
     try { await communityRequest("/api/admin/community", "PATCH", { expectedUserId: userId, kind, id: entry.id, revision: entry.revision, status: data.get("status"), note: data.get("note") }); onDone(); }
     catch { setError("처리하지 못했습니다. 다른 운영자의 변경이나 상위 글의 공개 상태를 확인하고 새로고침하세요."); }
     finally { setBusy(false); }
   }
+  const account = useAccount();
+  const allowPin = account.communityEngagementEnabled && kind === "post" && entry.status === "published";
   return <article className={styles.adminEntry}><EntryMeta entry={entry} locale="ko" /><h2>{kind === "post" ? "글" : entry.kind === "correction" ? "반론·정정 댓글" : "댓글"}: {entry.rawTitle}</h2>
     {!!entry.reportFlags && <p role="status">신고 사유 {["도배", "욕설", "개인정보", "기타"].filter((_, i) => (entry.reportFlags ?? 0) & (1 << i)).join(", ")}</p>}
     <p className={styles.body}>{entry.rawBody}</p><EvidencePhotos images={entry.images} locale="ko" /><EvidenceLinks urls={entry.evidenceUrls} locale="ko" />
     {kind === "comment" && <details className={styles.rules}><summary>원글과 증거 확인</summary><p className={styles.body}>{entry.parentBody}</p><EvidencePhotos images={entry.parentImages ?? []} locale="ko" /><EvidenceLinks urls={entry.parentEvidenceUrls ?? []} locale="ko" /></details>}
     {(kind === "post" ? entry.status : entry.parentStatus) === "published" && <Link href={`/community/${entry.postId}`} className={styles.secondary}>공개 글 열기</Link>}
     <form onSubmit={event => void submit(event)}><label className={styles.field}>처리<select name="status" defaultValue={entry.status === "published" ? "hidden" : "published"}><option value="published">공개 승인</option><option value="rejected">반려</option><option value="hidden">공개 중단</option></select></label>
-      <label className={styles.field}>검토 사유<input name="note" required minLength={2} maxLength={1000} /></label><button className={styles.primary} disabled={busy}>처리</button></form>
+      <label className={styles.field}>검토 사유<input name="note" required minLength={2} maxLength={1000} /></label><button className={styles.primary} disabled={busy}>처리</button>
+      {allowPin && <button type="submit" name="pin" className={styles.secondary} disabled={busy}>{entry.pinned ? "공지 해제" : "공지 고정"}</button>}
+    </form>
     {error && <p role="alert" className={styles.error}>{error}</p>}
   </article>;
 }

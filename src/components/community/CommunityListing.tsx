@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useId, useRef, useState } from "react";
 import { useEarlyInput } from "../../hooks/useEarlyInput";
+import { getCommunityEngagementMessages } from "../../i18n/communityEngagementMessages";
 import { getCommunityImageMessages } from "../../i18n/communityImageMessages";
 import { getCommunityListingMessages, guestLabels } from "../../i18n/communityListingMessages";
 import { getCommunityMessages } from "../../i18n/communityMessages";
@@ -20,11 +21,12 @@ export type CommunityListingFilters = {
   field: "title" | "body" | "author";
   query: string;
   mine: boolean;
+  bookmarks?: boolean;
   page: number;
 };
 
 export type CommunityListingPost = Pick<CommunityEntry, "authorType" | "id" | "title" | "alias" | "createdAt" | "commentCount" | "status" | "images">
-  & { category: Category; pinned: boolean };
+  & { category: Category; pinned: boolean; recommendationCount?: number };
 
 type Props = {
   locale: Locale;
@@ -34,15 +36,17 @@ type Props = {
   hasMore: boolean;
   canShowMine: boolean;
   rankingEnabled?: boolean;
+  showBookmarks?: boolean;
   onChange: (filters: CommunityListingFilters) => void;
   onRetry: () => void;
 };
 
 export default function CommunityListing({
-  locale, filters, posts, status, hasMore, canShowMine, rankingEnabled = false, onChange, onRetry,
+  locale, filters, posts, status, hasMore, canShowMine, rankingEnabled = false, showBookmarks = false, onChange, onRetry,
 }: Props) {
   const copy = getCommunityMessages(locale);
   const labels = getCommunityListingMessages(locale);
+  const engagement = getCommunityEngagementMessages(locale);
   const [preview, setPreview] = useState<CommunityImage | null>(null);
   const photoDialog = useRef<HTMLDialogElement>(null);
   const headingId = useId();
@@ -66,12 +70,15 @@ export default function CommunityListing({
       <div className={styles.filters} role="group" aria-label={copy.title}>
         {visibleCategories.map(category => <button key={category} type="button"
           disabled={category === "popular" && !rankingEnabled}
-          aria-pressed={activeCategory === category && !(canShowMine && filters.mine)}
-          onClick={() => update({ category, mine: false })}>
+          aria-pressed={activeCategory === category && !filters.mine && !filters.bookmarks}
+          onClick={() => update({ category, mine: false, bookmarks: false,
+            ...(category === "popular" ? { sort: "recommended" } : {}) })}>
           {category === "all" ? copy.all : labels[category]}
         </button>)}
         {canShowMine && <button type="button" aria-pressed={filters.mine}
-          onClick={() => update({ mine: !filters.mine, category: "all" })}>{copy.mine}</button>}
+          onClick={() => update({ mine: !filters.mine, category: "all", bookmarks: false })}>{copy.mine}</button>}
+        {showBookmarks && canShowMine && rankingEnabled && <button type="button" aria-pressed={!!filters.bookmarks}
+          onClick={() => update({ bookmarks: !filters.bookmarks, category: "all", mine: false })}>{engagement.bookmark}</button>}
       </div>
       <AppLink className={styles.write} href={localizedHref(locale, "/community/new")}>{copy.write}</AppLink>
     </div>
@@ -110,6 +117,7 @@ export default function CommunityListing({
                 <span>{post.authorType === "guest" && `[${guestLabels[locale]}] `}{post.alias}</span>
                 {Number.isFinite(date.getTime()) && <time dateTime={post.createdAt}>{dateFormat.format(date)}</time>}
                 <span>{copy.comments} {formatItems(locale, post.commentCount)}</span>
+                {post.recommendationCount !== undefined && <span>{engagement.recommendations} {post.recommendationCount.toLocaleString(numberLocales[locale])}</span>}
               </div>
             </div>
             {photo && <button type="button" aria-label={labels.zoom + " · " + post.title}

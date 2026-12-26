@@ -76,8 +76,45 @@ test("votes, personal bookmarks, moderator notices and visibility across session
     expect((await (await api.get(path)).json()).engagement).toEqual(personal);
     expect((await (await guest.get(path)).json()).engagement).toEqual({recommendationCount:1,viewer:{state:"guest"}});
     expect(await popular()).toContainEqual(expect.objectContaining({id,recommendationCount:1}));
+    await page.setViewportSize({ width: 360, height: 800 });
+    let actionReads = 0;
+    page.on("request", request => {
+      if (request.method() === "GET" && new URL(request.url()).pathname === path + "/actions") actionReads++;
+    });
     await page.goto("/en/community/" + id);
     await expect(page.getByText(title,{exact:true})).toBeVisible();
+    const vote = page.getByRole("button", { name: "Recommend", exact: true });
+    const bookmark = page.getByRole("button", { name: "Bookmark", exact: true });
+    for (const button of [vote, bookmark]) {
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+      await button.click();
+      await expect(button).toHaveAttribute("aria-pressed", "false");
+      await button.click();
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+    }
+    expect(actionReads).toBe(0);
+    expect(await (await api.get(path + "/actions")).json()).toEqual(personal);
+    await page.goto("/en/community");
+    await bookmark.click();
+    await expect(bookmark).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText(title, { exact: true })).toBeVisible();
+    await expect(page.getByText("Own", { exact: true })).toHaveCount(0);
+    const top = page.getByRole("button", { name: "Popular", exact: true });
+    await top.click();
+    await expect(top).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText(title, { exact: true })).toBeVisible();
+    await page.goto("/en");
+    const section = page.getByRole("region", { name: "Popular posts" });
+    await expect(async () => {
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await expect(section).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 8000 });
+    const link = section.getByRole("link", { name: title });
+    await expect(link).toBeVisible();
+    await section.getByRole("button", { name: "Daily" }).click();
+    await expect(link).toBeVisible();
+    await link.click();
+    await expect(vote).toHaveAttribute("aria-pressed", "true");
     await db.query("INSERT INTO analytics_private.usage_admin_allowlist VALUES ($1)",[expectedUserId]);
     expect((await pin(0)).status()).toBe(200);
     expect((await pin(0)).status()).toBe(409);
@@ -89,6 +126,8 @@ test("votes, personal bookmarks, moderator notices and visibility across session
     expect((await (await api.get("/api/community/bookmarks?locale=en")).json()).posts).toEqual([]);
     expect((await put({recommended:true})).status()).toBe(404);
     expect((await guest.get(path)).status()).toBe(404);
+    await vote.click();
+    await expect(page.getByText(title, { exact: true })).toHaveCount(0);
     await db.query("UPDATE auth_users SET onboarding_completed_at=NULL WHERE id=$1",[expectedUserId]);
     expect((await put({bookmarked:true})).status()).toBe(428);
   } finally {

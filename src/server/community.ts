@@ -67,30 +67,37 @@ export async function popularPosts(locale: Locale, period: Period) {
   return { locale, period, posts };
 }
 
-export async function bookmarkedPosts(userId: string, locale: Locale, page: number) {
-  const result = await db.$client.query<Row>(`SELECT ${postFields}, ${totalVotes} AS recommendation_count ${postFrom}
-    JOIN public.community_post_actions b ON b.post_id=p.id
-    WHERE p.status='published' AND p.locale=$1 AND b.user_id=$2 AND b.action='bookmark'
-    ORDER BY b.created_at DESC, b.post_id DESC LIMIT 21 OFFSET $3`, [locale,userId,(page-1)*20]);
-  return { posts: result.rows.slice(0,20).map(postSummary), hasMore: result.rows.length > 20 };
+export async function bookmarkedPosts(userId: string, locale: Locale, page: number, filters = listingFilters(new URLSearchParams())) {
+  return listCommunityPosts(locale, page, undefined, filters, true, userId);
 }
 
 export async function listCommunityPosts(locale: Locale, page: number, ownerId?: string,
-  filters = listingFilters(new URLSearchParams()), summary = false) {
+  filters = listingFilters(new URLSearchParams()), summary = false, bookmarkUser?: string) {
   const args: (string | number)[] = [locale];
   const where = ["p.locale = $1", ownerId ? "p.author_id = $" + args.push(ownerId) : "p.status = 'published'"];
-  if (filters.category !== "all") where.push("p.category = $" + args.push(filters.category));
+  const popular = filters.category === "popular";
+  if (!popular && filters.category !== "all") where.push("p.category = $" + args.push(filters.category));
   if (filters.query) {
     const field = { title: "p.title", body: "p.body", author: "coalesce(a.alias,p.guest_alias)" }[filters.field];
     where.push(`strpos(lower(${field}),lower($${args.push(filters.query)})) > 0`);
   }
   const byVotes = filters.sort === "recommended";
-  const count = byVotes ? `, ${totalVotes} AS recommendation_count` : "";
-  const select = summary ? `SELECT ${postFields}${count} ${postFrom}` : postSelect;
-  const order = byVotes ? (summary ? "recommendation_count DESC," : totalVotes + " DESC,")
+  const votes = popular ? "weekly.score" : totalVotes;
+  const count = summary && (byVotes || popular || bookmarkUser) ? `, ${votes} AS recommendation_count` : "";
+  let select = summary ? `SELECT ${postFields}${count} ${postFrom}` : postSelect;
+  if (popular) select += ` JOIN (
+    SELECT post_id, count(*)::int AS score FROM public.community_post_actions
+    WHERE action='recommend' AND created_at >= now() - interval '168 hours' GROUP BY post_id
+  ) weekly ON weekly.post_id=p.id`;
+  if (bookmarkUser) {
+    select += " JOIN public.community_post_actions saved ON saved.post_id=p.id AND saved.action='bookmark'";
+    where.push("saved.user_id=$" + args.push(bookmarkUser));
+  }
+  const order = byVotes ? (summary ? "recommendation_count DESC," : votes + " DESC,")
     : filters.sort === "byComments" ? "comment_count DESC," : "";
+  const latest = bookmarkUser ? "saved.created_at" : "p.created_at";
   const result = await db.$client.query<Row>(`${select} WHERE ${where.join(" AND ")}
-    ORDER BY p.pinned DESC, ${order} p.created_at DESC, p.id DESC LIMIT 21 OFFSET $${args.push((page - 1) * 20)}`, args);
+    ORDER BY p.pinned DESC, ${order} ${latest} DESC, p.id DESC LIMIT 21 OFFSET $${args.push((page - 1) * 20)}`, args);
   const posts = result.rows.slice(0, 20).map(row => summary ? postSummary(row) : dto(row, ownerId));
   return { posts, hasMore: result.rows.length > 20 };
 }

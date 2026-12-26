@@ -17,6 +17,7 @@ export type CommunityGuestActionsProps = {
   locale: Locale;
   entry: { id: string; kind: CommunityKind; authorType: "guest" | "member"; status: CommunityStatus };
   blocked?: boolean;
+  hideBadge?: boolean;
   onBlockChange?: (state: { blocked: boolean }) => void;
   onReport?: ReportCallback;
   onEdit?: () => void;
@@ -25,7 +26,7 @@ export type CommunityGuestActionsProps = {
 };
 
 export default function CommunityGuestActions({
-  locale, entry, blocked, onBlockChange, onReport, onEdit, onWithdraw, children,
+  locale, entry, blocked, hideBadge, onBlockChange, onReport, onEdit, onWithdraw, children,
 }: CommunityGuestActionsProps) {
   const copy = getCommunityGuestMessages(locale);
   const board = getCommunityMessages(locale);
@@ -58,7 +59,7 @@ export default function CommunityGuestActions({
 
   return (
     <div className={styles.entry}>
-      {(guest || !published) && <div className={styles.badges}>
+      {!hideBadge && (guest || !published) && <div className={styles.badges}>
         {guest && <span className={styles.badge}>{copy.guest}</span>}
         {!published && <span className={styles.badge}>{board[entry.status]}</span>}
       </div>}

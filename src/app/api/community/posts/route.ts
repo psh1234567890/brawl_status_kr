@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     const locale = isLocale(language) ? language : "ko";
     const owner = params.get("mine") === "1" ? (await getAuthenticatedAccount(request)).userId : undefined;
     const filters = listingFilters(params);
-    if (filters.sort === "recommended" && process.env.COMMUNITY_ENGAGEMENT_ENABLED !== "1") return communityJson({ error: "INVALID_BODY" }, 400);
+    if ((filters.sort === "recommended" || filters.category === "popular") && process.env.COMMUNITY_ENGAGEMENT_ENABLED !== "1") return communityJson({ error: "INVALID_BODY" }, 400);
     return communityJson(await listCommunityPosts(locale, communityPage(params.get("page")), owner, filters, params.get("summary") === "1"));
   } catch (error) { return communityError(error); }
 }

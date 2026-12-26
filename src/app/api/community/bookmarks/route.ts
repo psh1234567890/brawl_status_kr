@@ -2,6 +2,7 @@ import { isLocale } from "../../../../i18n/config";
 import { bookmarkedPosts } from "../../../../server/community";
 import { getAuthenticatedAccount, requireOnboardedAccount } from "../../../../server/account";
 import { communityError, communityJson } from "../../../../server/communityHttp";
+import { listingFilters } from "../../../../utils/communityFilters";
 import { communityPage } from "../../../../utils/community";
 
 export const runtime = "nodejs";
@@ -15,6 +16,6 @@ export async function GET(request: Request) {
     const params = new URL(request.url).searchParams;
     const locale = params.get("locale") ?? "ko";
     if (!isLocale(locale)) return communityJson({ error: "INVALID_BODY" }, 400);
-    return communityJson(await bookmarkedPosts(userId, locale, communityPage(params.get("page"))));
+    return communityJson(await bookmarkedPosts(userId, locale, communityPage(params.get("page")), listingFilters(params)));
   } catch (error) { return communityError(error); }
 }

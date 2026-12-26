@@ -52,6 +52,7 @@ import BrandFooter from "./brand/BrandFooter";
 import HomeDiscovery from "./brand/HomeDiscovery";
 import HomeFeatureNav from "./brand/HomeFeatureNav";
 import HomeCurrentMaps from "./brand/HomeCurrentMaps";
+import { useAccount } from "../hooks/useAccount";
 import { BrandCharacter } from "./brand/BrandArt";
 import { getBrandMessages } from "../i18n/brandMessages";
 import brandStyles from "./brand/brand.module.css";
@@ -67,6 +68,28 @@ function HomeSearchNavigation({ onTagChange }: { onTagChange: (tag: string) => v
   const handleTagChange = useEffectEvent(onTagChange);
   useEffect(() => { handleTagChange(tag); }, [tag]);
   return null;
+}
+
+const HomePopular = dynamic(() => import("./community/HomePopular"));
+
+function PopularSlot({ locale }: { locale: Locale }) {
+  const account = useAccount();
+  const anchor = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  const enabled = account.communityEngagementEnabled === true && (account.status === "guest" || account.status === "account");
+  useEffect(() => {
+    if (!enabled || near || !anchor.current) return;
+    if (typeof IntersectionObserver === "undefined") {
+      const timer = window.setTimeout(() => setNear(true), 0);
+      return () => window.clearTimeout(timer);
+    }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) setNear(true);
+    }, { rootMargin: "180px" });
+    observer.observe(anchor.current);
+    return () => observer.disconnect();
+  }, [enabled, near]);
+  return enabled ? <div ref={anchor}>{near && <HomePopular locale={locale} />}</div> : null;
 }
 
 export default function Home({ locale, catalog }: { locale: Locale; catalog: CatalogNames }) {
@@ -215,7 +238,7 @@ export default function Home({ locale, catalog }: { locale: Locale; catalog: Cat
           </div>
           {!search.playerData && <div className={brandStyles.heroArt} aria-hidden="true"><span className={brandStyles.heroDisc} /><BrandCharacter id={16000005} className={brandStyles.heroSpike} eager /><BrandCharacter id={16000023} className={brandStyles.heroLeon} eager /><span className={brandStyles.heroLabel} lang={locale}>{brand.heroLabel}</span></div>}
         </section>
-        {!search.playerData && <><HomeCurrentMaps locale={locale} catalog={catalog} /><HomeFeatureNav locale={locale} /></>}
+        {!search.playerData && <><HomeCurrentMaps locale={locale} catalog={catalog} /><HomeFeatureNav locale={locale} /><PopularSlot locale={locale} /></>}
 
         {search.error ? <Message text={search.error} tone="error" /> : null}
         {search.notice ? <Message text={search.notice} tone="notice" /> : null}

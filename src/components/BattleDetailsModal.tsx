@@ -8,7 +8,7 @@ import type { BattleLogItem, BattlePlayer } from "../types/brawl";
 import {
   checkIsFriendly,
   checkIsRanked,
-  getBattleResultInfo,
+  getNormalizedBattleResult,
   getPrimaryBrawler,
 } from "../utils/brawlHelpers";
 import {
@@ -17,6 +17,7 @@ import {
   translateModeName,
 } from "../utils/brawlTranslations";
 import BrawlImage from "./BrawlImage";
+import { BattleOutcome, TrophyDelta } from "./BattleResult";
 import GameModeIcon from "./GameModeIcon";
 import StatSymbol from "./StatSymbol";
 
@@ -34,7 +35,7 @@ export default function BattleDetailsModal({
   locale = "ko",
 }: BattleDetailsModalProps) {
   useCloseOnEscape(onClose);
-  const result = getBattleResultInfo(battle);
+  const outcome = getNormalizedBattleResult(battle);
   const copy = getComponentMessages(locale).battleDetails;
   const isRanked = checkIsRanked(battle);
   const isFriendly = checkIsFriendly(battle);
@@ -73,15 +74,12 @@ export default function BattleDetailsModal({
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-left sm:min-w-44 sm:text-right">
-            <p className={`text-3xl font-black ${result.resultColor}`}>
-              {formatResult(result.isWin, result.isLoss, locale)}
-              {battle.battle.rank ? <span className="ml-1 text-base">#{battle.battle.rank}</span> : null}
+            <p className="text-3xl font-black">
+              <BattleOutcome outcome={outcome} label={copy[outcome]} rank={battle.battle.rank} />
             </p>
             {battle.battle.trophyChange !== undefined && !isRanked && !isFriendly ? (
-              <p className={`mt-1 text-sm font-black ${battle.battle.trophyChange > 0 ? "text-amber-600" : "text-red-600"}`}>
-                <StatSymbol kind="trophy" size={14} />{" "}
-                {battle.battle.trophyChange > 0 ? "+" : ""}
-                {battle.battle.trophyChange} {copy.trophies}
+              <p className="mt-1 text-sm font-bold">
+                <TrophyDelta value={battle.battle.trophyChange} locale={locale} label={copy.trophies} />
               </p>
             ) : isRanked ? (
               <p className="mt-1 text-xs font-black text-slate-500">{copy.rankedDeltaUnavailable}</p>
@@ -236,11 +234,6 @@ function BattleTypeBadge({
       {label}
     </span>
   );
-}
-
-function formatResult(isWin: boolean, isLoss: boolean, locale: Locale) {
-  const copy = getComponentMessages(locale).battleDetails;
-  return isWin ? copy.victory : isLoss ? copy.defeat : copy.draw;
 }
 
 function useCloseOnEscape(onClose: () => void) {

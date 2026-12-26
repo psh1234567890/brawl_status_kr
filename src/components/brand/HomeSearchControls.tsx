@@ -1,0 +1,97 @@
+"use client";
+
+import { useEarlyInput } from "../../hooks/useEarlyInput";
+import { getBrandMessages } from "../../i18n/brandMessages";
+import { localizedHref, numberLocales, type Locale } from "../../i18n/config";
+import { formatItems } from "../../i18n/formatters";
+import { getMessages } from "../../i18n/messages";
+import { profileReturnMessages } from "../../i18n/profileReturnMessages";
+import { sendUsageEvent } from "../../utils/clientUsage";
+import { normalizePlayerTag } from "../../utils/playerTag";
+import type { CachedPublicProfile } from "../../utils/publicProfileCache";
+import AppLink from "../AppLink";
+import MyTagSearchButton from "../account/MyTagSearchButton";
+import StatSymbol, { type StatSymbolKind } from "../StatSymbol";
+import styles from "./HomeSearchControls.module.css";
+
+type HomeSearchControlsProps = {
+  locale: Locale;
+  tag: string;
+  loading: boolean;
+  showHelp: boolean;
+  favorites: readonly string[];
+  recents: readonly string[];
+  profiles: readonly CachedPublicProfile[];
+  onTagChange: (tag: string) => void;
+  onSearch: (tag: string) => void;
+};
+
+export function HomeSearchControls({
+  locale, tag, loading, showHelp, favorites, recents, profiles, onTagChange, onSearch,
+}: HomeSearchControlsProps) {
+  const brand = getBrandMessages(locale);
+  const copy = getMessages(locale).home;
+  const field = useEarlyInput(tag, onTagChange);
+  const savedProfiles = new Map(profiles.map(profile => [profile.tag, profile]));
+  const groups = [
+    { label: copy.favorites, tags: favorites },
+    { label: copy.recentSearches, tags: recents },
+  ];
+
+  return <div className={styles.controls}>
+    <form className={styles.form} action={localizedHref(locale, "/")} onSubmit={event => {
+      event.preventDefault();
+      onSearch(field.current?.value ?? tag);
+    }}>
+      <input ref={field} name="tag" value={tag} onChange={event => onTagChange(event.target.value)}
+        aria-label={copy.playerTag} placeholder={copy.playerTagPlaceholder}
+        maxLength={16} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+      <button type="submit" disabled={loading}>{loading ? copy.searching : copy.search}</button>
+    </form>
+    <MyTagSearchButton locale={locale} loading={loading} onSearch={onSearch} />
+    {showHelp && <details className={styles.help}>
+      <summary>{brand.tagHelp}</summary>
+      <p>{brand.tagHelpBody}</p><p>{copy.searchEvery25Body}</p>
+    </details>}
+    {(favorites.length > 0 || recents.length > 0) && <div className={styles.history}>
+      {groups.filter(group => group.tags.length > 0).map(({ label, tags }) =>
+        <section key={label} className={styles.group} aria-label={label}>
+          <h2>{label} <span>{formatItems(locale, tags.length)}</span></h2>
+          <ul>
+            {tags.map(savedTag => {
+              const profile = savedProfiles.get(normalizePlayerTag(savedTag));
+              const lastChecked = profile && new Date(profile.checkedAt);
+              return <li key={savedTag}>
+                <button type="button" disabled={loading} title={lastChecked
+                  ? profileReturnMessages[locale].local + " · " + lastChecked.toLocaleString(numberLocales[locale])
+                  : undefined}
+                onClick={() => { sendUsageEvent("profile_reopen"); onSearch(savedTag); }}>
+                  {profile && <span>{profile.name} · {profile.trophies.toLocaleString(numberLocales[locale])}</span>}
+                  <small>{savedTag}</small>
+                </button>
+              </li>;
+            })}
+          </ul>
+        </section>)}
+    </div>}
+  </div>;
+}
+
+export function HomeBottomNavigation({ locale, activeHref = "/" }: { locale: Locale; activeHref?: string }) {
+  const { home, common } = getMessages(locale);
+  const destinations: { href: string; label: string; icon: StatSymbolKind }[] = [
+    { href: "/", label: home.mobileHome, icon: "search" },
+    { href: "/meta", label: home.mobileMeta, icon: "target" },
+    { href: "/minigames", label: common.minigames, icon: "gamepad" },
+    { href: "/brawlers", label: common.brawlers, icon: "star" },
+  ];
+  return <div className={styles.bottomSlot}>
+    <nav className={styles.bottom} aria-label={home.mobileNav}>
+      {destinations.map(({ href, label, icon }) =>
+        <AppLink key={href} href={localizedHref(locale, href)} aria-current={href === activeHref ? "page" : undefined}>
+          <StatSymbol kind={icon} size={20} />
+          <span>{label}</span>
+        </AppLink>)}
+    </nav>
+  </div>;
+}

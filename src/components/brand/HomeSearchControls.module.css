@@ -1,0 +1,23 @@
+.controls { display: grid; min-width: 0; gap: 8px; }
+.form { display: flex; align-items: stretch; gap: 6px; min-width: 0; padding: 5px; border: 1px solid #c9c2dd; border-radius: 10px; background: white; }
+.form input { flex: 1; min-width: 0; padding: 8px 10px; font-size: 16px; color: #232238; }
+.form button { min-height: 44px; flex-shrink: 0; max-width: 52%; overflow-wrap: anywhere; border-radius: 7px; padding: 5px 13px; color: white; background: #5842ce; font-weight: 750; }
+.controls :is(button, input, summary):focus-visible, .bottom a:focus-visible { outline: 2px solid #5842ce; outline-offset: 2px; }
+.controls button:disabled { opacity: .65; }
+.help { font-size: 13px; }
+.help summary { width: fit-content; min-height: 44px; align-content: center; font-weight: 750; }
+.help p { margin: 0 0 6px; }
+.history { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 8px; }
+.group { min-width: 0; border: 1px solid #e5e5e9; border-radius: 10px; background: white; padding: 9px 10px; }
+.group h2 { display: flex; justify-content: space-between; gap: 6px; color: #555464; font-size: 13px; font-weight: 750; }
+.group ul { display: flex; flex-wrap: wrap; gap: 5px; margin: 5px 0 0; padding: 0; list-style: none; }
+.group li { max-width: 100%; }
+.group button { display: grid; align-content: center; min-height: 44px; border-radius: 7px; border: 1px solid #ded9e9; padding: 5px 8px; color: #332759; font-size: 12px; font-weight: 750; text-align: start; overflow-wrap: anywhere; }
+.group small { font-size: 11px; }
+.bottomSlot { display: none; }
+@media (max-width: 760px) {
+  .bottomSlot { display: block; min-height: calc(62px + env(safe-area-inset-bottom)); }
+  .bottom { position: fixed; z-index: 20; inset: auto 0 0; padding: 3px 5px max(3px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; border-top: 1px solid #ded9e9; background: white; }
+  .bottom a { display: flex; min-width: 0; min-height: 52px; padding: 4px; gap: 2px; flex-direction: column; align-items: center; justify-content: center; overflow-wrap: anywhere; text-align: center; border-radius: 7px; color: #514979; font-size: 11px; line-height: 1.25; font-weight: 750; }
+  .bottom a[aria-current="page"] { color: #3c268e; background: #f0ebff; }
+}

@@ -132,6 +132,8 @@ export default function PlayerComparison({ locale = "ko", initialA = "", initial
   const percent = new Intl.NumberFormat(numberLocales[locale], {
     style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1,
   });
+  const trophyGap = a && b ? a.trophies - b.trophies : 0;
+  const signedTrophies = new Intl.NumberFormat(numberLocales[locale], { signDisplay: "exceptZero" });
   const fields = a && b ? [
     [copy.trophy, a.trophies, b.trophies],
     [copy.peak, a.highestTrophies, b.highestTrophies],
@@ -197,10 +199,19 @@ export default function PlayerComparison({ locale = "ko", initialA = "", initial
             const win = label === copy.coins ? null : higherValueSide(leftVal, rightVal);
             const display = (value: number | null) =>
               value === null ? "—" : label === copy.power ? percent.format(value / 100) : fmt(value);
-            return <div key={label} className="grid grid-cols-[minmax(0,1fr)_minmax(70px,0.9fr)_minmax(70px,0.9fr)] items-center gap-2 px-3 py-3 text-sm sm:grid-cols-3 sm:px-5">
-              <span className="text-xs font-bold leading-5 text-slate-600 sm:text-sm">{label}</span>
-              <strong className={"min-w-0 text-center tabular-nums " + (win === "a" ? "text-blue-700" : "text-slate-900")}>{display(leftVal)}</strong>
-              <strong className={"min-w-0 text-center tabular-nums " + (win === "b" ? "text-rose-700" : "text-slate-900")}>{display(rightVal)}</strong>
+            return <div key={label}>
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(70px,0.9fr)_minmax(70px,0.9fr)] items-center gap-2 px-3 py-3 text-sm sm:grid-cols-3 sm:px-5">
+                <span className="text-xs font-bold leading-5 text-slate-600 sm:text-sm">{label}</span>
+                <strong className={"min-w-0 text-center tabular-nums " + (win === "a" ? "text-blue-700" : "text-slate-900")}>{display(leftVal)}</strong>
+                <strong className={"min-w-0 text-center tabular-nums " + (win === "b" ? "text-rose-700" : "text-slate-900")}>{display(rightVal)}</strong>
+              </div>
+              {label === copy.trophy ? <div className="grid grid-cols-[minmax(0,1fr)_minmax(70px,0.9fr)_minmax(70px,0.9fr)] items-center gap-2 px-3 pb-3 text-xs font-bold tabular-nums sm:grid-cols-3 sm:px-5">
+                <span className="text-slate-600">{copy.trophyGap}</span>
+                {[trophyGap, -trophyGap].map((gap, index) => <span key={index}
+                  className={"text-center " + (gap > 0 ? "text-emerald-700" : gap < 0 ? "text-rose-700" : "text-slate-600")}>
+                  {gap === 0 ? copy.trophyTie : signedTrophies.format(gap)}
+                </span>)}
+              </div> : null}
             </div>;
           })}
           {ranks.map(([label, l, r]) => <div key={label}

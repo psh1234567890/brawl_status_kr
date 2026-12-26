@@ -16,7 +16,7 @@ export const compareNavLabels: Record<Locale, string> = {
 const en = {
   title: "Compare Players", eyebrow: "Head to head",
   description: "Compare two Brawl Stars player profiles side by side. Data is retrieved from the public Brawl Stars API.",
-  playerLabel: "Player {side}",
+  playerLabel: "Player {side}", trophyGap: "Difference", trophyTie: "Tied",
   first: "Player A tag", second: "Player B tag", action: "Compare", busy: "Comparing…",
   invalid: "Enter two different valid player tags.", failed: "Profile could not be retrieved.",
   retry: "Try again", share: "Copy comparison link", copied: "Link copied", copyFailed: "Could not copy link.",
@@ -33,7 +33,7 @@ const en = {
 const ko: typeof en = {
   title: "친구와 비교", eyebrow: "플레이어 VS 플레이어",
   description: "태그 두 개로 트로피, 승수, 브롤러 육성, 경쟁전 기록을 비교해요.",
-  playerLabel: "플레이어 {side}",
+  playerLabel: "플레이어 {side}", trophyGap: "차이", trophyTie: "동률",
   first: "플레이어 A 태그", second: "플레이어 B 태그", action: "비교하기", busy: "비교 중…",
   invalid: "서로 다른 올바른 플레이어 태그 두 개를 입력해 줘.", failed: "프로필을 불러오지 못했어.",
   retry: "다시 비교", share: "비교 링크 복사", copied: "링크 복사 완료", copyFailed: "링크를 복사하지 못했어.",
@@ -50,7 +50,7 @@ const ko: typeof en = {
 const ja: typeof en = {
   title: "プレイヤー比較", eyebrow: "プレイヤー VS プレイヤー",
   description: "2人のプレイヤータグを入力してトロフィー、勝利数、育成状況、ランクを比較しましょう。",
-  playerLabel: "プレイヤー{side}",
+  playerLabel: "プレイヤー{side}", trophyGap: "差", trophyTie: "同点",
   first: "プレイヤーAのタグ", second: "プレイヤーBのタグ", action: "比較する", busy: "比較中…",
   invalid: "異なる有効なプレイヤータグを2つ入力してください。", failed: "プロフィールを取得できませんでした。",
   retry: "再試行", share: "比較リンクをコピー", copied: "コピーしました", copyFailed: "コピーできませんでした。",
@@ -68,7 +68,7 @@ const ja: typeof en = {
 const ptBr: typeof en = {
   title: "Comparar jogadores", eyebrow: "Jogador vs. jogador",
   description: "Compare dois perfis de Brawl Stars: troféus, vitórias, evolução dos Brawlers e classificação.",
-  playerLabel: "Jogador {side}",
+  playerLabel: "Jogador {side}", trophyGap: "Diferença", trophyTie: "Empate",
   first: "Tag do jogador A", second: "Tag do jogador B", action: "Comparar", busy: "Comparando…",
   invalid: "Insira duas tags válidas e diferentes.", failed: "Não foi possível carregar o perfil.",
   retry: "Tentar novamente", share: "Copiar link", copied: "Link copiado", copyFailed: "Não foi possível copiar o link.",
@@ -85,7 +85,7 @@ const ptBr: typeof en = {
 const es: typeof en = {
   title: "Comparar jugadores", eyebrow: "Jugador contra jugador",
   description: "Compara los trofeos, victorias, mejoras de brawlers y rangos de dos jugadores de Brawl Stars.",
-  playerLabel: "Jugador {side}",
+  playerLabel: "Jugador {side}", trophyGap: "Diferencia", trophyTie: "Empate",
   first: "Etiqueta del jugador A", second: "Etiqueta del jugador B", action: "Comparar", busy: "Comparando…",
   invalid: "Introduce dos etiquetas válidas y diferentes.", failed: "No se pudo cargar el perfil.",
   retry: "Reintentar", share: "Copiar enlace", copied: "Enlace copiado", copyFailed: "No se pudo copiar el enlace.",
@@ -102,7 +102,7 @@ const es: typeof en = {
 const tr: typeof en = {
   title: "Oyuncuları Karşılaştır", eyebrow: "Oyuncu karşılaştırması",
   description: "İki Brawl Stars oyuncusunun kupalarını, galibiyetlerini, karakter gelişimini ve derecelerini karşılaştır.",
-  playerLabel: "Oyuncu {side}",
+  playerLabel: "Oyuncu {side}", trophyGap: "Fark", trophyTie: "Berabere",
   first: "Oyuncu A etiketi", second: "Oyuncu B etiketi", action: "Karşılaştır", busy: "Karşılaştırılıyor…",
   invalid: "Birbirinden farklı iki geçerli oyuncu etiketi gir.", failed: "Profil yüklenemedi.",
   retry: "Tekrar dene", share: "Bağlantıyı kopyala", copied: "Bağlantı kopyalandı", copyFailed: "Bağlantı kopyalanamadı.",
@@ -119,7 +119,7 @@ const tr: typeof en = {
 const de: typeof en = {
   title: "Spieler vergleichen", eyebrow: "Spieler gegen Spieler",
   description: "Vergleiche Trophäen, Siege, Brawler-Upgrades und Ranglistenwerte zweier Brawl-Stars-Spieler.",
-  playerLabel: "Spieler {side}",
+  playerLabel: "Spieler {side}", trophyGap: "Differenz", trophyTie: "Gleichstand",
   first: "Spielertag A", second: "Spielertag B", action: "Vergleichen", busy: "Vergleiche…",
   invalid: "Gib zwei unterschiedliche, gültige Spielertags ein.", failed: "Das Profil konnte nicht geladen werden.",
   retry: "Erneut versuchen", share: "Vergleichslink kopieren", copied: "Link kopiert", copyFailed: "Link konnte nicht kopiert werden.",
@@ -136,7 +136,7 @@ const de: typeof en = {
 const fr: typeof en = {
   title: "Comparer les joueurs", eyebrow: "Face-à-face",
   description: "Comparez les trophées, victoires, améliorations et rangs de deux joueurs de Brawl Stars.",
-  playerLabel: "Joueur {side}",
+  playerLabel: "Joueur {side}", trophyGap: "Écart", trophyTie: "Égalité",
   first: "Tag du joueur A", second: "Tag du joueur B", action: "Comparer", busy: "Comparaison…",
   invalid: "Saisissez deux tags valides et différents.", failed: "Impossible de charger le profil.",
   retry: "Réessayer", share: "Copier le lien", copied: "Lien copié", copyFailed: "Impossible de copier le lien.",
@@ -153,7 +153,7 @@ const fr: typeof en = {
 const it: typeof en = {
   title: "Confronta giocatori", eyebrow: "Giocatore contro giocatore",
   description: "Confronta trofei, vittorie, potenziamenti e gradi di due giocatori di Brawl Stars.",
-  playerLabel: "Giocatore {side}",
+  playerLabel: "Giocatore {side}", trophyGap: "Differenza", trophyTie: "Parità",
   first: "Tag giocatore A", second: "Tag giocatore B", action: "Confronta", busy: "Confronto in corso…",
   invalid: "Inserisci due tag validi e diversi.", failed: "Impossibile caricare il profilo.",
   retry: "Riprova", share: "Copia link", copied: "Link copiato", copyFailed: "Impossibile copiare il link.",
@@ -170,7 +170,7 @@ const it: typeof en = {
 const ru: typeof en = {
   title: "Сравнение игроков", eyebrow: "Игрок против игрока",
   description: "Сравните трофеи, победы, улучшения бойцов и ранги двух игроков Brawl Stars.",
-  playerLabel: "Игрок {side}",
+  playerLabel: "Игрок {side}", trophyGap: "Разница", trophyTie: "Поровну",
   first: "Тег игрока A", second: "Тег игрока B", action: "Сравнить", busy: "Сравниваем…",
   invalid: "Введите два разных действительных тега игроков.", failed: "Не удалось загрузить профиль.",
   retry: "Повторить", share: "Скопировать ссылку", copied: "Ссылка скопирована", copyFailed: "Не удалось скопировать ссылку.",

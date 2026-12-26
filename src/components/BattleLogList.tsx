@@ -9,7 +9,6 @@ import {
   checkIsFriendly,
   checkIsRanked,
   getBattlePlayers,
-  getBattleResultInfo,
   getNormalizedBattleResult,
   getPrimaryBrawler,
   parseBattleTime,
@@ -19,8 +18,8 @@ import {
   translateMapName,
   translateModeName,
 } from "../utils/brawlTranslations";
+import { BattleOutcome, TrophyDelta } from "./BattleResult";
 import GameModeIcon from "./GameModeIcon";
-import StatSymbol from "./StatSymbol";
 
 interface BattleLogListProps {
   battleLog: BattleLogResponse;
@@ -135,14 +134,11 @@ export default function BattleLogList({
       <div className="mt-4 flex max-h-[640px] flex-col gap-2 overflow-y-auto pr-1">
         {filteredItems.length ? (
           filteredItems.map((match) => {
-            const info = getBattleResultInfo(match);
+            const outcome = getNormalizedBattleResult(match);
             const isRanked = checkIsRanked(match);
             const isFriendly = checkIsFriendly(match);
-            const borderTone = info.isWin
-              ? "border-l-blue-500"
-              : info.isLoss
-                ? "border-l-red-500"
-                : "border-l-slate-400";
+            const borderTone = outcome === "victory" ? "border-l-emerald-500"
+              : outcome === "defeat" ? "border-l-rose-500" : "border-l-slate-400";
 
             return (
               <button
@@ -164,15 +160,12 @@ export default function BattleLogList({
                   </span>
                 </span>
                 <span className="text-right">
-                  <span className={`block text-xl font-black ${info.resultColor}`}>
-                    {formatOutcome(getNormalizedBattleResult(match), locale)}
-                    {match.battle.rank ? <span className="ml-1 text-sm">#{match.battle.rank}</span> : null}
+                  <span className="block text-xl font-black">
+                    <BattleOutcome outcome={outcome} label={copy[outcome]} rank={match.battle.rank} />
                   </span>
                   {match.battle.trophyChange !== undefined && !isRanked && !isFriendly ? (
-                    <span className={`mt-1 block text-xs font-black ${match.battle.trophyChange > 0 ? "text-amber-600" : "text-red-600"}`}>
-                      <StatSymbol kind="trophy" size={13} />{" "}
-                      {match.battle.trophyChange > 0 ? "+" : ""}
-                      {match.battle.trophyChange} {copy.trophies}
+                    <span className="mt-1 block text-xs font-bold">
+                      <TrophyDelta value={match.battle.trophyChange} locale={locale} label={copy.trophies} />
                     </span>
                   ) : null}
                 </span>
@@ -272,9 +265,4 @@ function formatBattleTime(battleTime: string, locale: Locale) {
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-function formatOutcome(outcome: "victory" | "defeat" | "draw", locale: Locale) {
-  const copy = getComponentMessages(locale).battleLog;
-  return outcome === "victory" ? copy.victory : outcome === "defeat" ? copy.defeat : copy.draw;
 }

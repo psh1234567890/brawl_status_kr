@@ -4,7 +4,7 @@ import { getMessages } from "../../i18n/messages";
 import { getCommunityMessages } from "../../i18n/communityMessages";
 import { compareNavLabels } from "../../i18n/playerComparisonMessages";
 import StatSymbol, { type StatSymbolKind } from "../StatSymbol";
-import styles from "./brand.module.css";
+import styles from "./HomeFeatureNav.module.css";
 
 export default function HomeFeatureNav({ locale }: { locale: Locale }) {
   const copy = getMessages(locale);

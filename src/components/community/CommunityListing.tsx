@@ -1,0 +1,184 @@
+"use client";
+
+import Image from "next/image";
+import { useId, useRef, useState } from "react";
+import { useEarlyInput } from "../../hooks/useEarlyInput";
+import { getCommunityImageMessages } from "../../i18n/communityImageMessages";
+import { getCommunityListingMessages } from "../../i18n/communityListingMessages";
+import { getCommunityMessages } from "../../i18n/communityMessages";
+import { localizedHref, numberLocales, type Locale } from "../../i18n/config";
+import { formatItems } from "../../i18n/formatters";
+import { getMessages } from "../../i18n/messages";
+import { isCommunityId, type CommunityEntry, type CommunityImage } from "../../utils/community";
+import AppLink from "../AppLink";
+import styles from "./CommunityListing.module.css";
+
+const categories = ["free", "question", "guide", "show", "team"] as const;
+type Category = (typeof categories)[number];
+
+export type CommunityListingFilters = {
+  category: "all" | "popular" | Category;
+  sort: "latest" | "recommended" | "byComments";
+  field: "title" | "body" | "author";
+  query: string;
+  mine: boolean;
+  page: number;
+};
+
+export type CommunityListingPost = Pick<CommunityEntry, "id" | "title" | "alias" | "createdAt" | "commentCount" | "status" | "images">
+  & { category: Category; pinned: boolean };
+
+type Props = {
+  locale: Locale;
+  filters: CommunityListingFilters;
+  posts: readonly CommunityListingPost[];
+  status: "loading" | "ready" | "error";
+  hasMore: boolean;
+  canShowMine: boolean;
+  rankingEnabled?: boolean;
+  onChange: (filters: CommunityListingFilters) => void;
+  onRetry: () => void;
+};
+
+export default function CommunityListing({
+  locale, filters, posts, status, hasMore, canShowMine, rankingEnabled = false, onChange, onRetry,
+}: Props) {
+  const copy = getCommunityMessages(locale);
+  const labels = getCommunityListingMessages(locale);
+  const [preview, setPreview] = useState<CommunityImage | null>(null);
+  const photoDialog = useRef<HTMLDialogElement>(null);
+  const headingId = useId();
+  const visibleCategories = ["all", "popular", ...categories] as const;
+  const activeCategory = filters.category === "popular" && !rankingEnabled ? "all" : filters.category;
+  const activeSort = filters.sort === "recommended" && !rankingEnabled ? "latest" : filters.sort;
+  const orderedPosts = [...posts.filter(post => post.pinned), ...posts.filter(post => !post.pinned)];
+  const dateFormat = new Intl.DateTimeFormat(numberLocales[locale], { dateStyle: "medium" });
+
+  function update(changes: Partial<CommunityListingFilters>) {
+    onChange({ ...filters, category: activeCategory, sort: activeSort, mine: canShowMine && filters.mine, page: 1, ...changes });
+  }
+
+  function openPhoto(photo: CommunityImage) {
+    setPreview(photo);
+    photoDialog.current?.showModal();
+  }
+
+  return <section className={styles.listing} aria-label={copy.title}>
+    <div className={styles.toolbar}>
+      <div className={styles.filters} role="group" aria-label={copy.title}>
+        {visibleCategories.map(category => <button key={category} type="button"
+          disabled={category === "popular" && !rankingEnabled}
+          aria-pressed={activeCategory === category && !(canShowMine && filters.mine)}
+          onClick={() => update({ category, mine: false })}>
+          {category === "all" ? copy.all : labels[category]}
+        </button>)}
+        {canShowMine && <button type="button" aria-pressed={filters.mine}
+          onClick={() => update({ mine: !filters.mine, category: "all" })}>{copy.mine}</button>}
+      </div>
+      <AppLink className={styles.write} href={localizedHref(locale, "/community/new")}>{copy.write}</AppLink>
+    </div>
+
+    <div className={styles.controls}>
+      <ListingSearch locale={locale} field={filters.field} query={filters.query}
+        onSearch={query => update({ query })} onFieldChange={field => update({ field })} />
+      <label className={styles.sort}>{labels.sort}
+        <select value={activeSort} onChange={event => update({ sort: event.target.value as CommunityListingFilters["sort"] })}>
+          <option value="latest">{labels.latest}</option>
+          <option value="recommended" disabled={!rankingEnabled}>{labels.recommended}</option>
+          <option value="byComments">{labels.byComments}</option>
+        </select>
+      </label>
+    </div>
+
+    {status === "loading" && <p className={styles.message} role="status">{copy.loading}</p>}
+    {status === "error" && <div className={styles.message}>
+      <p role="alert">{copy.unavailable}</p>
+      <button type="button" onClick={onRetry}>{labels.retry}</button>
+    </div>}
+    {status === "ready" && (orderedPosts.length > 0 ? <ul className={styles.posts} aria-live="polite">
+      {orderedPosts.map(post => {
+        const photo = post.images.find(item => isCommunityId(item.id));
+        const date = new Date(post.createdAt);
+        return <li key={post.id}>
+          <div className={styles.post}>
+            <div className={styles.postBody}>
+              <div className={styles.metadata}>
+                {post.pinned && <strong className={styles.pinned}>{labels.pinned}</strong>}
+                <span>{labels[post.category]}</span>
+                {post.status !== "published" && <span>{copy[post.status]}</span>}
+              </div>
+              <h2><AppLink href={localizedHref(locale, "/community/" + encodeURIComponent(post.id))}>{post.title}</AppLink></h2>
+              <div className={styles.metadata}>
+                <span>{post.alias}</span>
+                {Number.isFinite(date.getTime()) && <time dateTime={post.createdAt}>{dateFormat.format(date)}</time>}
+                <span>{copy.comments} {formatItems(locale, post.commentCount)}</span>
+              </div>
+            </div>
+            {photo && <button type="button" aria-label={labels.zoom + " · " + post.title}
+              className={styles.thumbnail} onClick={() => openPhoto(photo)}>
+              <ListingPhoto photo={photo} alt="" fallback={labels.imageUnavailable} thumbnail />
+            </button>}
+          </div>
+        </li>;
+      })}
+    </ul> : <p className={styles.message} role="status">{copy.empty}</p>)}
+
+    {status === "ready" && (filters.page > 1 || hasMore) && <div className={styles.pager}>
+      {filters.page > 1 && <button type="button" onClick={() => update({ page: filters.page - 1 })}>{copy.previous}</button>}
+      {hasMore && <button type="button" onClick={() => update({ page: filters.page + 1 })}>{copy.next}</button>}
+    </div>}
+
+    <dialog ref={photoDialog} aria-labelledby={headingId} className={styles.dialog}
+      onClose={event => { if (!event.currentTarget.open) setPreview(null); }}>
+      <div className={styles.dialogHeader}>
+        <h2 id={headingId}>{labels.zoom}</h2>
+        <button type="button" onClick={() => photoDialog.current?.close()}>{labels.close}</button>
+      </div>
+      {preview && <ListingPhoto key={preview.id} photo={preview}
+        alt={getCommunityImageMessages(locale).alt} fallback={labels.imageUnavailable} />}
+    </dialog>
+  </section>;
+}
+
+function ListingSearch({ locale, field, query, onSearch, onFieldChange }: {
+  locale: Locale; field: CommunityListingFilters["field"]; query: string;
+  onSearch: (query: string) => void; onFieldChange: (field: CommunityListingFilters["field"]) => void;
+}) {
+  const copy = getCommunityMessages(locale);
+  const { searchBy } = getCommunityListingMessages(locale);
+  const { search } = getMessages(locale).home;
+  const [draft, setDraft] = useState(query);
+  const [submittedQuery, setSubmittedQuery] = useState(query);
+  if (query !== submittedQuery) {
+    setSubmittedQuery(query);
+    setDraft(query);
+  }
+  const input = useEarlyInput(draft, setDraft);
+  return <form className={styles.search} onSubmit={event => {
+    event.preventDefault();
+    onSearch((input.current?.value ?? draft).trim());
+  }}>
+    <label className={styles.field}>{searchBy}
+      <select value={field} onChange={event => onFieldChange(event.target.value as CommunityListingFilters["field"])}>
+        <option value="title">{copy.titleLabel}</option>
+        <option value="body">{copy.bodyLabel}</option>
+        <option value="author">{copy.author}</option>
+      </select>
+    </label>
+    <input ref={input} type="search" aria-label={search} value={draft}
+      onChange={event => setDraft(event.target.value)} />
+    <button type="submit">{search}</button>
+  </form>;
+}
+
+function ListingPhoto({ photo, alt, fallback, thumbnail = false }: {
+  photo: CommunityImage; alt: string; fallback: string; thumbnail?: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+  return failed
+    ? <span className={styles.photoFallback}>{thumbnail ? <span aria-hidden="true">▧</span> : fallback}</span>
+    : <Image src={"/api/community/images/" + photo.id} alt={alt}
+      width={photo.width} height={photo.height} unoptimized referrerPolicy="no-referrer"
+      loading={thumbnail ? "lazy" : "eager"} onError={() => setFailed(true)}
+      className={thumbnail ? styles.previewImage : styles.fullImage} />;
+}

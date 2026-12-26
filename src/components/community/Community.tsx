@@ -12,6 +12,9 @@ import { getCommunityFormMessages } from "../../i18n/communityFormMessages";
 import { communityImageError, getCommunityImageMessages } from "../../i18n/communityImageMessages";
 import { CommunityPhotoPicker, EvidencePhotos } from "./CommunityPhotos";
 import { isCommunityId, validateCommunityComment, validateCommunityPost, type CommunityEntry, type CommunityImage, type CommunityStatus } from "../../utils/community";
+import CommunityListing, { type CommunityListingFilters, type CommunityListingPost } from "./CommunityListing";
+import { categories } from "../../utils/communityFilters";
+import { contactWarnings, getCommunityListingMessages, guestLabels, guestVisibility } from "../../i18n/communityListingMessages";
 import styles from "./community.module.css";
 
 export async function communityRequest<T>(url: string, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
@@ -52,7 +55,7 @@ export function CommunityGate({ locale }: { locale: Locale }) {
 }
 function EntryMeta({ entry, locale }: { entry: CommunityEntry; locale: Locale }) {
   const copy = getCommunityMessages(locale);
-  return <div className={styles.meta}><span>{entry.alias}</span><time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString(numberLocales[locale], { dateStyle: "medium", timeStyle: "short" })}</time>
+  return <div className={styles.meta}><span>{entry.authorType === "guest" && `[${guestLabels[locale]}] `}{entry.alias}</span><time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString(numberLocales[locale], { dateStyle: "medium", timeStyle: "short" })}</time>
     {entry.status !== "published" && <span className={styles.status}>{copy[entry.status]}</span>}{entry.kind === "correction" && <strong>{copy.correction}</strong>}</div>;
 }
 export function EvidenceLinks({ urls, locale }: { urls: string[]; locale: Locale }) {
@@ -64,6 +67,7 @@ function errorMessage(error: unknown, locale: Locale) {
   const hints = getCommunityFormMessages(locale);
   const code = error instanceof Error ? error.message : "";
   if (code.endsWith("_CHARACTERS")) return hints.characters;
+  if (code === "UNSAFE_CONTENT") return contactWarnings[locale];
   if (code === "INVALID_TITLE") return hints.titleHint;
   if (code === "INVALID_POST_BODY") return hints.bodyHint;
   if (code === "INVALID_COMMENT_BODY") return hints.commentHint;
@@ -76,31 +80,32 @@ function errorMessage(error: unknown, locale: Locale) {
   return copy.error;
 }
 export function CommunityBoard({ locale }: { locale: Locale }) {
-  const copy = getCommunityMessages(locale);
   const account = useAccount();
-  const [mine, setMine] = useState(false);
-  const [page, setPage] = useState(1);
-  const userId = account.account?.id;
-  const activeMine = mine && account.status === "account";
-  const result = useCommunityRead<{ posts: CommunityEntry[]; hasMore: boolean }>(`/api/community/posts?locale=${locale}&page=${page}${activeMine ? "&mine=1" : ""}`, userId ?? account.status);
+  const userId = account.status === "account" ? account.account?.id : undefined;
+  return <Board key={locale} locale={locale} userId={userId} />;
+}
+
+function Board({ locale, userId }: { locale: Locale; userId?: string }) {
+  const [filters, setFilters] = useState<CommunityListingFilters>({
+    category: "all", sort: "latest", field: "title", query: "", mine: false, page: 1,
+  });
+  // A public listing is independent of session hydration. Clear private search
+  // state before rendering another account or sending a public request.
+  const [owner, setOwner] = useState(userId);
+  if (owner !== userId) {
+    setOwner(userId);
+    if (filters.mine) setFilters({ category: "all", sort: "latest", field: "title", query: "", mine: false, page: 1 });
+  }
+  const params = new URLSearchParams({ locale, page: String(filters.page), summary: "1",
+    category: filters.category, sort: filters.sort, field: filters.field, query: filters.query });
+  if (userId && filters.mine) params.set("mine", "1");
+  const result = useCommunityRead<{ posts: CommunityListingPost[]; hasMore: boolean }>(
+    "/api/community/posts?" + params, filters.mine && userId ? userId : "public");
   return <section className={styles.content}>
-    <div className={styles.toolbar}><div className={styles.tabs} role="group" aria-label={copy.title}>
-      <button type="button" aria-pressed={!activeMine} onClick={() => { setMine(false); setPage(1); }}>{copy.all}</button>
-      {account.status === "account" && <button type="button" aria-pressed={activeMine} onClick={() => { setMine(true); setPage(1); }}>{copy.mine}</button>}
-    </div><Link className={styles.primary} href={localizedHref(locale, "/community/new")}>{copy.write}</Link></div>
-    {result.loading && <p role="status">{copy.loading}</p>}
-    {result.error && <p role="alert" className={styles.error}>{copy.unavailable}</p>}
-    {result.data?.posts.length === 0 && <p className={styles.notice}>{copy.empty}</p>}
-    {Boolean(result.data?.posts.length) && <div className={styles.boardHead} aria-hidden="true"><span>{copy.titleLabel}</span><span>{copy.author}</span><span>{copy.date}</span></div>}
-    <div className={styles.postList}>{result.data?.posts.map(entry => <Link key={entry.id} prefetch={false} href={localizedHref(locale, `/community/${entry.id}`)} className={styles.postRow}>
-      <div className={styles.postTitle}><h2>{entry.title}</h2>{entry.commentCount > 0 && <span className={styles.replyCount} aria-label={`${copy.comments} ${formatItems(locale, entry.commentCount)}`}>[{entry.commentCount.toLocaleString(numberLocales[locale])}]</span>}
-        {entry.images.length > 0 && <span className={styles.attachmentBadge} aria-label={getCommunityImageMessages(locale).label}>▧</span>}
-        {entry.status !== "published" && <span className={styles.status}>{copy[entry.status]}</span>}</div>
-      <span className={styles.postAuthor}>{entry.alias}</span><time className={styles.postDate} dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString(numberLocales[locale], { dateStyle: "short", timeStyle: "short" })}</time>
-    </Link>)}</div>
-    <div className={styles.pager}>{page > 1 && <button className={styles.secondary} onClick={() => setPage(value => value - 1)}>{copy.previous}</button>}
-      {result.data?.hasMore && <button className={styles.secondary} onClick={() => setPage(value => value + 1)}>{copy.next}</button>}</div>
-    {account.status !== "account" && <CommunityGate locale={locale} />}
+    <CommunityListing key={filters.mine ? userId : "public"} locale={locale} filters={filters} posts={result.data?.posts ?? []}
+      status={result.loading ? "loading" : result.error ? "error" : "ready"}
+      hasMore={!!result.data?.hasMore} canShowMine={!!userId} onChange={setFilters} onRetry={result.refresh} />
+    {!userId && <CommunityGate locale={locale} />}
     <CommunityRules locale={locale} />
   </section>;
 }
@@ -131,7 +136,7 @@ export function CommunityForm({ locale, userId, postId, onSubmitted }: { locale:
     setError(""); setInvalidField("");
     const body = { expectedUserId: userId, body: String(data.get("body") ?? ""),
       imageIds: images.map(image => image.id), evidenceUrls: String(data.get("evidence") ?? "").split(/\r?\n/).map(value => value.trim()).filter(Boolean), acceptRules: true,
-      ...(postId ? { kind: "opinion" } : { title: data.get("title"), locale }) };
+      ...(postId ? { kind: "opinion" } : { title: data.get("title"), category: data.get("category"), locale }) };
     try {
       if (postId) validateCommunityComment(body); else validateCommunityPost(body);
     } catch (cause) {
@@ -155,9 +160,13 @@ export function CommunityForm({ locale, userId, postId, onSubmitted }: { locale:
     } catch (cause) { setError(errorMessage(cause, locale)); }
     finally { setBusy(false); }
   }
+  const labels = getCommunityListingMessages(locale);
   const photos = <CommunityPhotoPicker key={photoReset} locale={locale} userId={userId} disabled={busy} onChange={setImages} onBusy={setUploading} />;
   const links = <label className={styles.field}>{copy.evidenceLabel}<textarea className={styles.linksInput} name="evidence" maxLength={3002} spellCheck={false} autoCapitalize="off" placeholder="https://…" aria-invalid={invalidField === "evidence"} aria-describedby={`${formId}-evidence-hint${invalidField === "evidence" ? ` ${formId}-error` : ""}`} /><small id={`${formId}-evidence-hint`}>{copy.evidenceHint}</small></label>;
   return <form className={`${styles.form} ${postId ? styles.commentForm : styles.postForm}`} noValidate onSubmit={event => void submit(event)}>
+    {!postId && <label className={styles.field}>{labels.category}<select name="category" defaultValue="free">
+      {categories.map(value => <option key={value} value={value}>{labels[value]}</option>)}
+    </select></label>}
     {!postId && <label className={styles.field}>{copy.titleLabel}<input name="title" required placeholder={hints.titleHint} aria-describedby={invalidField === "title" ? `${formId}-error` : undefined} aria-invalid={invalidField === "title"} /></label>}
     {!postId && photos}
     <label className={styles.field}>{postId ? copy.commentLabel : copy.bodyLabel}<textarea name="body" required placeholder={postId ? hints.commentHint : hints.bodyHint} rows={postId ? 3 : 10} aria-describedby={invalidField === "body" ? `${formId}-error` : undefined} aria-invalid={invalidField === "body"} /></label>
@@ -185,6 +194,22 @@ export function CommunityPost({ id, locale }: { id: string; locale: Locale }) {
   const copy = getCommunityMessages(locale);
   const account = useAccount();
   const userId = account.account?.id;
+  const [muted, setMuted] = useState<ReadonlySet<string>>(() => new Set());
+  function threadAuthor(entry: CommunityEntry) {
+    if (entry.authorType !== "guest") return "";
+    const suffix = entry.alias.match(/#[a-f0-9]{8}$/)?.[0] ?? entry.alias;
+    return JSON.stringify([id, userId, suffix]);
+  }
+  function visibilityButton(entry: CommunityEntry) {
+    const key = threadAuthor(entry);
+    if (!key) return null;
+    const hidden = muted.has(key);
+    return <button className={styles.secondary} type="button" onClick={() => setMuted(previous => {
+      const next = new Set(previous);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    })}>{guestVisibility[locale][hidden ? 1 : 0]}</button>;
+  }
   const [commentPage, setCommentPage] = useState(1);
   const [sent, setSent] = useState(false);
   const result = useCommunityRead<{ post: CommunityEntry; comments: CommunityEntry[]; hasMoreComments: boolean }>(`/api/community/posts/${id}?commentPage=${commentPage}`, userId ?? account.status);
@@ -195,17 +220,22 @@ export function CommunityPost({ id, locale }: { id: string; locale: Locale }) {
     <Link className={styles.secondary} href={localizedHref(locale, "/community")}>{copy.back}</Link>
     {result.loading && <p role="status" className={styles.notice}>{copy.loading}</p>}
     {result.error && <p role="alert" className={styles.error}>{copy.unavailable}</p>}
-    {post && <><article className={styles.postArticle}><h2>{post.title}</h2><EntryMeta entry={post} locale={locale} />
+    {post && <><article className={styles.postArticle}>{!muted.has(threadAuthor(post)) && <h2>{post.title}</h2>}<EntryMeta entry={post} locale={locale} />
+      {visibilityButton(post)}
+      {!muted.has(threadAuthor(post)) && <>
       {post.isOwner && post.status === "published" && <p role="status" className={styles.success}>{copy.postSent}</p>}
       <EvidencePhotos images={post.images} locale={locale} /><div className={styles.body}>{post.body}</div><EvidenceLinks urls={post.evidenceUrls} locale={locale} />
       {post.filtered && <p className={styles.notice}>{copy.filtered}</p>}
       {post.moderationNote && <p className={styles.notice}>{post.moderationNote}</p>}
       {post.isOwner && userId && post.status !== "withdrawn" && <WithdrawButton entry={post} kind="post" userId={userId} locale={locale} onDone={refresh} />}
+      </>}
     </article><section className={styles.comments} aria-label={copy.comments}><h2>{copy.comments} {formatItems(locale, post.commentCount)}</h2>
       {result.data?.comments.map(comment => <article key={comment.id} className={styles.comment} data-kind={comment.kind}>
-        <EntryMeta entry={comment} locale={locale} /><EvidencePhotos images={comment.images} locale={locale} /><div className={styles.body}>{comment.body}</div><EvidenceLinks urls={comment.evidenceUrls} locale={locale} />
+        <EntryMeta entry={comment} locale={locale} />{visibilityButton(comment)}
+        {!muted.has(threadAuthor(comment)) && <><EvidencePhotos images={comment.images} locale={locale} /><div className={styles.body}>{comment.body}</div><EvidenceLinks urls={comment.evidenceUrls} locale={locale} />
         {comment.filtered && <p className={styles.notice}>{copy.filtered}</p>}{comment.moderationNote && <p className={styles.notice}>{comment.moderationNote}</p>}
         {comment.isOwner && userId && comment.status !== "withdrawn" && <WithdrawButton entry={comment} kind="comment" userId={userId} locale={locale} onDone={refresh} />}
+        </>}
       </article>)}
       <div className={styles.pager}>{commentPage > 1 && <button className={styles.secondary} onClick={() => setCommentPage(value => value - 1)}>{copy.previous}</button>}{result.data?.hasMoreComments && <button className={styles.secondary} onClick={() => setCommentPage(value => value + 1)}>{copy.more}</button>}</div>
       {sent && <p role="status" className={styles.success}>{copy.commentSent}</p>}
@@ -215,7 +245,7 @@ export function CommunityPost({ id, locale }: { id: string; locale: Locale }) {
     </section></>}
   </section>;
 }
-export type CommunityAdminEntry = CommunityEntry & { rawTitle: string; rawBody: string; parentBody?: string; parentEvidenceUrls?: string[]; parentImages?: CommunityImage[]; parentStatus?: CommunityStatus };
+export type CommunityAdminEntry = CommunityEntry & { reportFlags?: number; rawTitle: string; rawBody: string; parentBody?: string; parentEvidenceUrls?: string[]; parentImages?: CommunityImage[]; parentStatus?: CommunityStatus };
 export function CommunityModeration() {
   const account = useAccount();
   const userId = account.account?.id;
@@ -243,6 +273,7 @@ function ModerationEntry({ entry, kind, userId, onDone }: { entry: CommunityAdmi
     finally { setBusy(false); }
   }
   return <article className={styles.adminEntry}><EntryMeta entry={entry} locale="ko" /><h2>{kind === "post" ? "글" : entry.kind === "correction" ? "반론·정정 댓글" : "댓글"}: {entry.rawTitle}</h2>
+    {!!entry.reportFlags && <p role="status">신고 사유 {["도배", "욕설", "개인정보", "기타"].filter((_, i) => (entry.reportFlags ?? 0) & (1 << i)).join(", ")}</p>}
     <p className={styles.body}>{entry.rawBody}</p><EvidencePhotos images={entry.images} locale="ko" /><EvidenceLinks urls={entry.evidenceUrls} locale="ko" />
     {kind === "comment" && <details className={styles.rules}><summary>원글과 증거 확인</summary><p className={styles.body}>{entry.parentBody}</p><EvidencePhotos images={entry.parentImages ?? []} locale="ko" /><EvidenceLinks urls={entry.parentEvidenceUrls ?? []} locale="ko" /></details>}
     {(kind === "post" ? entry.status : entry.parentStatus) === "published" && <Link href={`/community/${entry.postId}`} className={styles.secondary}>공개 글 열기</Link>}

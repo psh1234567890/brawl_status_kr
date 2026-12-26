@@ -80,6 +80,11 @@ describe("account-only encrypted backup PostgreSQL integration", () => {
         await source.query("INSERT INTO public.community_posts (id, author_id, locale, title, body, evidence_urls) VALUES ($1, $2, 'en', 'Synthetic backup report', 'Synthetic backup context only, never public.', '[\"https://youtu.be/abcdefghijk\"]')", [postId, userId]);
         await source.query("INSERT INTO public.community_comments (id, post_id, author_id, kind, body) VALUES ($1, $2, $3, 'correction', 'Synthetic correction')", [commentId, postId, userId]);
         await source.query("INSERT INTO public.community_moderation_log (id, post_id, actor_id, decision) VALUES ($1, $2, $3, 'rejected')", [randomUUID(), postId, deletedId]);
+        if (index) {
+          await source.query(`INSERT INTO public.community_comments (id, post_id, reply_to, guest_alias, guest_hash, kind, body, report_flags)
+            VALUES ($1,$2,$3,'Synthetic #00000000',repeat('x',161),'opinion','Synthetic guest reply',4)`,
+            [randomUUID(), postId, commentId]);
+        }
         const imageId = randomUUID();
         const imagePath = "community/" + imageId + ".webp";
         await source.query("INSERT INTO public.community_image_objects(object_path) VALUES ($1)", [imagePath]);
@@ -113,7 +118,10 @@ describe("account-only encrypted backup PostgreSQL integration", () => {
       expect(tables.rows.map((row) => row.tablename)).toEqual([...ACCOUNT_SNAPSHOT_TABLES].sort());
       expect((await restore.query("SELECT count(*)::int AS count FROM public.auth_users")).rows[0].count).toBe(2);
       expect((await restore.query("SELECT count(*)::int AS count FROM public.competitive_results")).rows[0].count).toBe(2);
-      expect((await restore.query("SELECT count(*)::int AS count FROM public.community_comments")).rows[0].count).toBe(2);
+      expect((await restore.query("SELECT count(*)::int AS count FROM public.community_comments")).rows[0].count).toBe(3);
+      expect((await restore.query(`SELECT count(*)::int AS n FROM public.community_comments r
+        JOIN public.community_comments c ON c.id = r.reply_to AND r.post_id = c.post_id
+        WHERE r.author_id IS NULL AND r.guest_hash = repeat('x',161) AND r.report_flags = 4`)).rows[0].n).toBe(1);
       expect((await restore.query("SELECT count(*)::int AS count FROM public.community_images")).rows[0].count).toBe(2);
       run(process.execPath, ["scripts/migrate-accounts.mjs"], { ...env, ACCOUNT_MIGRATION_DATABASE_URL: restoreUrl.toString() });
       const result = await applyDeletionManifest(restore, manifest, secret, new Date(), { revokeRestoredAuthentication: true });

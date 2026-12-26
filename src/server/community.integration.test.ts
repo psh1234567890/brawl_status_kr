@@ -113,6 +113,34 @@ describe("community PostgreSQL visibility and deletion", () => {
       expect((await readCommunityPost(long.id)).post.body).toHaveLength(4500);
       expect((await readCommunityPost(long.id)).comments).toHaveLength(2);
 
+      // Public summaries cannot include private profile data or moderation details.
+      await database.pool.query("UPDATE community_posts SET pinned=true,category='guide' WHERE id=$1", [short.id]);
+      const filters = { category: "all", sort: "byComments", field: "title", query: "" } as const;
+      const summary = (await listCommunityPosts("en", 1, undefined, filters, true)).posts;
+      expect(summary.map(row => row.id)).toEqual([short.id, long.id]);
+      expect(summary[0]).not.toHaveProperty("body");
+      expect(summary[0]).not.toHaveProperty("author_id");
+      expect((await listCommunityPosts("ko", 1)).posts).toEqual([]);
+      expect((await listCommunityPosts("en", 1, respondent)).posts).toEqual([]);
+      expect((await listCommunityPosts("en", 1, owner, { ...filters, category: "guide" })).posts[0].id).toBe(short.id);
+      expect((await listCommunityPosts("en", 1, undefined, { ...filters, query: "%_" })).posts).toEqual([]);
+      expect((await listCommunityPosts("en", 1, undefined, { ...filters, field: "author", query: published.alias })).posts).toHaveLength(2);
+      const guestId = randomUUID();
+      await database.pool.query(`INSERT INTO community_comments
+        (id,post_id,guest_alias,guest_hash,kind,body,evidence_urls,status,report_flags)
+        VALUES ($1,$2,'Guest #12345678',repeat('x',161),'opinion','test','[]','published',5)`, [guestId, long.id]);
+      const guest = (await readCommunityPost(long.id)).comments.find(c => c.id === guestId);
+      expect(guest).toMatchObject({ authorType: "guest", isOwner: false, moderationNote: "" });
+      expect(guest).not.toHaveProperty("reportFlags");
+      expect((await readCommunityQueue("published", 1)).comments[0]).toMatchObject({ id: guestId, reportFlags: 5 });
+      await expect(withdrawCommunityContent("comment", guestId, owner)).rejects.toMatchObject({ status: 404 });
+      await moderateCommunityContent(moderator, "comment", guestId, 0, "hidden", "Synthetic reason");
+      expect((await readCommunityPost(long.id)).comments).toHaveLength(2);
+      expect((await database.pool.query("SELECT reason,report_flags FROM community_moderation_log WHERE comment_id=$1",[guestId])).rows)
+        .toEqual([{ reason: "Synthetic reason", report_flags: 5 }]);
+      await moderateCommunityContent(moderator, "comment", guestId, 1, "published", "Restored");
+      expect((await readCommunityPost(long.id)).comments).toHaveLength(3);
+
       const rls = await database.pool.query("SELECT relname, relrowsecurity FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relname LIKE 'community_%' AND relkind = 'r'");
       expect(rls.rows).toHaveLength(6);
       expect(rls.rows.every(row => row.relrowsecurity)).toBe(true);

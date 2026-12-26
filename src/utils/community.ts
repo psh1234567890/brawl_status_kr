@@ -6,6 +6,7 @@ export type CommunityKind = "post" | "comment";
 export type CommentKind = "opinion" | "correction";
 export type CommunityImage = { id: string; width: number; height: number };
 export type CommunityEntry = {
+  authorType?: "member" | "guest"; category?: import("./communityFilters").Category; pinned?: boolean; replyTo?: string | null;
   id: string; postId: string; title: string; body: string; evidenceUrls: string[];
   images: CommunityImage[];
   alias: string; locale: Locale; status: CommunityStatus; createdAt: string;
@@ -66,7 +67,9 @@ export function validateCommunityComment(body: Record<string, unknown>) {
   if (body.acceptRules !== true) throw new CommunityError(400, "RULES_REQUIRED");
   const kind = body.kind ?? "opinion";
   if (kind !== "opinion" && kind !== "correction") throw new CommunityError(400, "INVALID_BODY");
-  return { body: text(body.body, "INVALID_COMMENT_BODY"), kind, ...validateEvidence(body) };
+  const replyTo = body.replyTo;
+  if (replyTo !== undefined && (typeof replyTo !== "string" || !isCommunityId(replyTo))) throw new CommunityError(400, "INVALID_BODY");
+  return { ...(replyTo ? { replyTo } : {}), body: text(body.body, "INVALID_COMMENT_BODY"), kind, ...validateEvidence(body) };
 }
 function validateEvidence(body: Record<string, unknown>) {
   const evidenceUrls = communityEvidence(body.evidenceUrls ?? [], false);

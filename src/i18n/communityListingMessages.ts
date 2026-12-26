@@ -19,9 +19,31 @@ const labels = {
   ru: ["Популярное", "Общее", "Вопросы", "Советы", "Достижения", "Поиск команды", "Объявление", "Сортировка", "Сначала новые", "Больше рекомендаций", "Больше комментариев", "Поиск по", "Увеличить фото", "Закрыть", "Не удалось загрузить фото.", "Повторить"],
 } satisfies Record<Locale, ListingLabels>;
 
+const categoryLabels: Record<Locale, string> = {
+  ko: "분류", en: "Category", ja: "カテゴリー", "pt-br": "Categoria", es: "Categoría",
+  tr: "Kategori", de: "Kategorie", fr: "Catégorie", it: "Categoria", ru: "Категория",
+};
+export const contactWarnings: Record<Locale, string> = {
+  ko: "연락처와 외부 링크를 지워 주세요.", en: "Remove contact details and external links.",
+  ja: "連絡先と外部リンクを削除してください。", "pt-br": "Remova dados de contato e links externos.",
+  es: "Elimina los datos de contacto y enlaces externos.", tr: "İletişim bilgilerini ve dış bağlantıları kaldırın.",
+  de: "Entferne Kontaktdaten und externe Links.", fr: "Supprime les coordonnées et les liens externes.",
+  it: "Rimuovi i recapiti e i link esterni.", ru: "Удалите контактные данные и внешние ссылки.",
+};
+export const guestVisibility: Record<Locale, [string, string]> = {
+  ko: ["이 글에서 작성자 숨기기", "작성자 다시 보기"], en: ["Hide author in this thread", "Show author again"],
+  ja: ["このスレッドで投稿者を非表示", "投稿者を再表示"], "pt-br": ["Ocultar autor neste tópico", "Mostrar autor"],
+  es: ["Ocultar autor en este hilo", "Mostrar autor"], tr: ["Bu başlıkta yazarı gizle", "Yazarı göster"],
+  de: ["Autor hier ausblenden", "Autor einblenden"], fr: ["Masquer cet auteur ici", "Afficher cet auteur"],
+  it: ["Nascondi autore qui", "Mostra autore"], ru: ["Скрыть автора в этой теме", "Показать автора"],
+};
+export const guestLabels: Record<Locale, string> = {
+  ko: "비회원", en: "Guest", ja: "ゲスト", "pt-br": "Visitante", es: "Invitado",
+  tr: "Misafir", de: "Gast", fr: "Invité", it: "Ospite", ru: "Гость",
+};
 export function getCommunityListingMessages(locale: Locale) {
   const [popular, free, question, guide, show, team, pinned, sort, latest, recommended, byComments,
     searchBy, zoom, close, imageUnavailable, retry] = labels[locale];
-  return { popular, free, question, guide, show, team, pinned, sort, latest, recommended, byComments,
+  return { category: categoryLabels[locale], popular, free, question, guide, show, team, pinned, sort, latest, recommended, byComments,
     searchBy, zoom, close, imageUnavailable, retry };
 }

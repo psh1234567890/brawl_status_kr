@@ -4,17 +4,15 @@ import Image from "next/image";
 import { useId, useRef, useState } from "react";
 import { useEarlyInput } from "../../hooks/useEarlyInput";
 import { getCommunityImageMessages } from "../../i18n/communityImageMessages";
-import { getCommunityListingMessages } from "../../i18n/communityListingMessages";
+import { getCommunityListingMessages, guestLabels } from "../../i18n/communityListingMessages";
 import { getCommunityMessages } from "../../i18n/communityMessages";
 import { localizedHref, numberLocales, type Locale } from "../../i18n/config";
 import { formatItems } from "../../i18n/formatters";
 import { getMessages } from "../../i18n/messages";
 import { isCommunityId, type CommunityEntry, type CommunityImage } from "../../utils/community";
 import AppLink from "../AppLink";
+import { categories, type Category } from "../../utils/communityFilters";
 import styles from "./CommunityListing.module.css";
-
-const categories = ["free", "question", "guide", "show", "team"] as const;
-type Category = (typeof categories)[number];
 
 export type CommunityListingFilters = {
   category: "all" | "popular" | Category;
@@ -25,7 +23,7 @@ export type CommunityListingFilters = {
   page: number;
 };
 
-export type CommunityListingPost = Pick<CommunityEntry, "id" | "title" | "alias" | "createdAt" | "commentCount" | "status" | "images">
+export type CommunityListingPost = Pick<CommunityEntry, "authorType" | "id" | "title" | "alias" | "createdAt" | "commentCount" | "status" | "images">
   & { category: Category; pinned: boolean };
 
 type Props = {
@@ -104,12 +102,12 @@ export default function CommunityListing({
             <div className={styles.postBody}>
               <div className={styles.metadata}>
                 {post.pinned && <strong className={styles.pinned}>{labels.pinned}</strong>}
-                <span>{labels[post.category]}</span>
+                <span>{labels[post.category ?? "free"]}</span>
                 {post.status !== "published" && <span>{copy[post.status]}</span>}
               </div>
-              <h2><AppLink href={localizedHref(locale, "/community/" + encodeURIComponent(post.id))}>{post.title}</AppLink></h2>
+              <h2><AppLink prefetch={false} href={localizedHref(locale, "/community/" + encodeURIComponent(post.id))}>{post.title}</AppLink></h2>
               <div className={styles.metadata}>
-                <span>{post.alias}</span>
+                <span>{post.authorType === "guest" && `[${guestLabels[locale]}] `}{post.alias}</span>
                 {Number.isFinite(date.getTime()) && <time dateTime={post.createdAt}>{dateFormat.format(date)}</time>}
                 <span>{copy.comments} {formatItems(locale, post.commentCount)}</span>
               </div>
@@ -165,7 +163,7 @@ function ListingSearch({ locale, field, query, onSearch, onFieldChange }: {
         <option value="author">{copy.author}</option>
       </select>
     </label>
-    <input ref={input} type="search" aria-label={search} value={draft}
+    <input ref={input} type="search" maxLength={80} aria-label={search} value={draft}
       onChange={event => setDraft(event.target.value)} />
     <button type="submit">{search}</button>
   </form>;

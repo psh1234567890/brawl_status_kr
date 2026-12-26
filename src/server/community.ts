@@ -1,4 +1,6 @@
 import "server-only";
+import { gameLabels } from "./communityGameLabels";
+import { prepareGameCard, savedGameCard } from "./communityGameCard";
 import { catalogInsert, type CatalogLink } from "./communityCatalog";
 import { randomBytes, randomUUID } from "node:crypto";
 import { db } from "../db";
@@ -15,6 +17,7 @@ import { checkPublicText } from "../utils/communitySafety";
 import type { PoolClient } from "pg";
 
 type Row = {
+  game_card?: (number | null)[];
   recommendation_count?: number; category?: Category; pinned?: boolean; reply_to?: string; report_flags: number;
   id: string; post_id?: string; title?: string; body: string; evidence_urls: string[];
   alias: string; locale: Locale; status: CommunityStatus; created_at: Date;
@@ -104,23 +107,31 @@ export async function listCommunityPosts(locale: Locale, page: number, ownerId?:
 }
 export async function readCommunityPost(id: string, viewer?: string, page = 1) {
   const enabled = process.env.COMMUNITY_ENGAGEMENT_ENABLED === "1";
-  const select = enabled ? `SELECT ${postColumns}, ${actionFields} ${postFrom}` : postSelect;
+  const sharing = process.env.COMMUNITY_SHARING_ENABLED === "1";
+  const select = `SELECT ${postColumns}${enabled ? ", " + actionFields : ""}${sharing ? ", p.game_card" : ""} ${postFrom}`;
   const result = await db.$client.query<Row & ActionRow>(`${select} WHERE p.id = $1 AND (p.status = 'published' OR p.author_id = $2::uuid)`, [id, viewer ?? null]);
   if (!result.rows[0]) throw new CommunityError(404, "NOT_FOUND");
   const comments = await db.$client.query<Row>(`SELECT c.id, c.author_id, c.post_id, c.body, c.kind, c.status, c.created_at, c.review_revision, c.reply_to, c.report_flags, c.moderation_note, c.evidence_urls, coalesce(a.alias,c.guest_alias) AS alias, p.locale, ${imageSelect("comment_id", "c")} AS images FROM public.community_comments c LEFT JOIN public.community_profiles a ON a.user_id = c.author_id JOIN public.community_posts p ON p.id = c.post_id WHERE c.post_id = $1 AND (c.status = 'published' OR c.author_id = $2::uuid) ORDER BY c.created_at DESC, c.id DESC LIMIT 51 OFFSET $3`, [id, viewer ?? null, (page - 1) * 50]);
-  return { post: dto(result.rows[0], viewer),
+  const row = result.rows[0];
+  const post = dto(row, viewer);
+  if (row.status === "published" && row.game_card && row.author_id) post.gameCard = savedGameCard(row.game_card, row.created_at);
+  if (post.gameCard) post.gameCardLabels = await gameLabels(post.gameCard, post.locale);
+  return { post,
     ...(enabled && result.rows[0].status === "published" ? { engagement: actionView(result.rows[0],viewer) } : {}),
     comments: comments.rows.slice(0, 50).map(row => dto(row, viewer)), hasMoreComments: comments.rows.length > 50 };
 }
-export async function createCommunityPost(userId: string, input: ReturnType<typeof validateCommunityPost> & { category?: Category; catalog?: CatalogLink }) {
+export async function createCommunityPost(userId: string, input: ReturnType<typeof validateCommunityPost> & { category?: Category; catalog?: CatalogLink; gameCard?: unknown }) {
+  const packed = await prepareGameCard(input.gameCard);
   const link = await catalogInsert(input.catalog, 8);
+  const cardColumn = packed ? ", game_card" : "";
+  const cardValue = packed ? ", $" + (8 + link.values.length) + "::int[]" : "";
   if (input.category === "team") checkPublicText(input.title, input.body);
   const client = await db.$client.connect();
   try {
     await client.query("BEGIN");
     await client.query("INSERT INTO public.community_profiles (user_id, alias, rules_version) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET rules_version = EXCLUDED.rules_version, accepted_at = now()", [userId, "Loop-" + randomBytes(6).toString("hex").toUpperCase(), COMMUNITY_RULES_VERSION]);
     const id = randomUUID();
-    await client.query(`INSERT INTO public.community_posts (id, author_id, locale, title, body, evidence_urls, status, category${link.columns}) VALUES ($1, $2, $3, $4, $5, $6::jsonb, 'published', $7${link.placeholders})`, [id, userId, input.locale, input.title, input.body, JSON.stringify(input.evidenceUrls), input.category ?? "free", ...link.values]);
+    await client.query(`INSERT INTO public.community_posts (id, author_id, locale, title, body, evidence_urls, status, category${link.columns}${cardColumn}) VALUES ($1, $2, $3, $4, $5, $6::jsonb, 'published', $7${link.placeholders}${cardValue})`, [id, userId, input.locale, input.title, input.body, JSON.stringify(input.evidenceUrls), input.category ?? "free", ...link.values, ...(packed ? [packed] : [])]);
     await attachCommunityImages(client, userId, input.imageIds, "post", id);
     await client.query("COMMIT");
     return { id, status: "published" as const };

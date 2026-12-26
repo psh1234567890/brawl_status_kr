@@ -6,6 +6,8 @@ export type CommunityKind = "post" | "comment";
 export type CommentKind = "opinion" | "correction";
 export type CommunityImage = { id: string; width: number; height: number };
 export type CommunityEntry = {
+  gameCardLabels?: import("./communityGameCard").GameLabels;
+  gameCard?: import("./communityGameCard").SavedGameCard;
   authorType?: "member" | "guest"; category?: import("./communityFilters").Category; pinned?: boolean; replyTo?: string | null;
   id: string; postId: string; title: string; body: string; evidenceUrls: string[];
   images: CommunityImage[];

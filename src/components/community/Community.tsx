@@ -145,7 +145,7 @@ export type CatalogFields = {
   onMissing?: () => void;
 };
 
-export function CommunityForm({ locale, userId, postId, replyTo, onSubmitted, catalog, onMissing }: CatalogFields & { locale: Locale; userId: string; postId?: string; replyTo?: string; onSubmitted: (id: string) => void }) {
+export function CommunityForm({ locale, userId, postId, replyTo, onSubmitted, catalog, onMissing, gameCard }: CatalogFields & { gameCard?: import("../../utils/communityGameCard").GameCard; locale: Locale; userId: string; postId?: string; replyTo?: string; onSubmitted: (id: string) => void }) {
   const copy = getCommunityMessages(locale);
   const hints = getCommunityFormMessages(locale);
   const formId = useId();
@@ -163,7 +163,7 @@ export function CommunityForm({ locale, userId, postId, replyTo, onSubmitted, ca
     setError(""); setInvalidField("");
     const body = { expectedUserId: userId, body: String(data.get("body") ?? ""),
       imageIds: images.map(image => image.id), evidenceUrls: String(data.get("evidence") ?? "").split(/\r?\n/).map(value => value.trim()).filter(Boolean), acceptRules: true,
-      ...(postId ? { kind: "opinion", replyTo } : { title: data.get("title"), category: data.get("category"), locale, catalog }) };
+      ...(postId ? { kind: "opinion", replyTo } : { title: data.get("title"), category: data.get("category"), locale, catalog, gameCard }) };
     try {
       if (postId) validateCommunityComment(body); else validateCommunityPost(body);
     } catch (cause) {
@@ -204,7 +204,7 @@ export function CommunityForm({ locale, userId, postId, replyTo, onSubmitted, ca
     <p className={styles.agreement}>{copy.agreement}</p>
     <CommunityRules locale={locale} />
     {error && <p id={`${formId}-error`} role="alert" className={styles.error}>{error}</p>}
-    <div className={styles.formActions}>{!postId && !catalog && <Link href={localizedHref(locale, "/community")} className={styles.secondary}>{copy.back}</Link>}
+    <div className={styles.formActions}>{!postId && !catalog && !gameCard && <Link href={localizedHref(locale, "/community")} className={styles.secondary}>{copy.back}</Link>}
       <button className={styles.primary} type="submit" disabled={busy || uploading}>{uploading ? getCommunityImageMessages(locale).uploading : busy ? copy.loading : postId ? copy.submitComment : copy.submitPost}</button></div>
   </form>;
 }

@@ -90,6 +90,7 @@ export async function GET(request: Request) {
     if (ipLimited) return ipLimited;
 
     const engagement = {
+      ...(process.env.COMMUNITY_SHARING_ENABLED === "1" ? { communitySharingEnabled: true } : {}),
       ...(process.env.COMMUNITY_ENGAGEMENT_ENABLED === "1" ? { communityEngagementEnabled: true } : {}),
       ...(process.env.COMMUNITY_CATALOG_ENABLED === "1" ? { communityCatalogEnabled: true } : {}),
     };

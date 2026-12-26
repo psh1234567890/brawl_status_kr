@@ -22,5 +22,11 @@ export async function GET(request: Request) {
   } catch (error) { return communityError(error); }
 }
 export function POST(request: Request) {
-  return communityMutation(request, { action: "post", keys: ["title", "body", "evidenceUrls", "imageIds", "locale", "acceptRules", "confirmIntent", "category", "catalog"], parse: body => ({ ...validateCommunityPost(body), catalog: parseCatalogLink(body.catalog), category: postCategory(body.category) }), check: checkCommunityImageDrafts }, createCommunityPost);
+  return communityMutation(request, {
+    action: "post",
+    keys: ["title", "body", "evidenceUrls", "imageIds", "locale", "acceptRules", "confirmIntent", "category", "catalog", "gameCard"],
+    parse: body => ({ ...validateCommunityPost(body), catalog: parseCatalogLink(body.catalog),
+      category: postCategory(body.category), gameCard: body.gameCard }),
+    check: checkCommunityImageDrafts,
+  }, createCommunityPost);
 }

@@ -48,14 +48,26 @@ describe("community PostgreSQL visibility and deletion", () => {
       await expect(readCommunityImage(photo.id)).rejects.toMatchObject({ status: 404 });
       await expect(readCommunityImage(photo.id, respondent)).rejects.toMatchObject({ status: 404 });
       expect((await readCommunityImage(photo.id, owner)).byte_size).toBe(1);
-      const input = { title: "Synthetic match report", body: "A synthetic test context with fuck in the raw submission.", locale: "en" as const, evidenceUrls: [], imageIds: [photo.id] };
+      vi.stubEnv("COMMUNITY_SHARING_ENABLED", "1");
+      const input = { gameCard: { kind: "profile", trophies: 0 }, title: "Synthetic match report", body: "A synthetic test context with fuck in the raw submission.", locale: "en" as const, evidenceUrls: [], imageIds: [photo.id] };
       await expect(createCommunityPost(respondent, input)).rejects.toMatchObject({ code: "IMAGE_EXPIRED" });
       expect((await database.pool.query("SELECT count(*)::int AS n FROM public.community_posts")).rows[0].n).toBe(0);
       const post = await createCommunityPost(owner, input);
       expect(post.status).toBe("published");
+      const snapshot = (await readCommunityPost(post.id)).post;
+      expect(snapshot.gameCard).toEqual({ kind: "profile", trophies: 0, capturedAt: snapshot.createdAt });
+      expect((await listCommunityPosts("en",1)).posts[0]).not.toHaveProperty("gameCard");
+      expect((await database.pool.query("SELECT game_card FROM community_posts WHERE id=$1",[post.id])).rows[0].game_card)
+        .toEqual([1,0,null]);
+      vi.stubEnv("COMMUNITY_SHARING_ENABLED","0");
+      expect((await readCommunityPost(post.id)).post).not.toHaveProperty("gameCard");
+      await expect(createCommunityPost(owner,input)).rejects.toMatchObject({ code: "FORBIDDEN" });
+      vi.stubEnv("COMMUNITY_SHARING_ENABLED","1");
       expect((await listCommunityPosts("en", 1)).posts[0].id).toBe(post.id);
       expect((await readCommunityPost(post.id)).post.status).toBe("published");
       expect((await readCommunityImage(photo.id)).width).toBe(10);
+      await expect(database.pool.query("UPDATE community_posts SET game_card=ARRAY[5,1,2] WHERE id=$1",[post.id]))
+        .rejects.toMatchObject({ code:"23514" });
       // Older pending submissions keep their visibility and can still be reviewed.
       await database.pool.query("UPDATE public.community_posts SET status = 'pending' WHERE id = $1", [post.id]);
       await expect(createCommunityPost(owner, input)).rejects.toMatchObject({ code: "IMAGE_EXPIRED" });
@@ -65,6 +77,7 @@ describe("community PostgreSQL visibility and deletion", () => {
       expect((await listCommunityPosts("en", 1)).posts).toEqual([]);
       await expect(readCommunityPost(post.id)).rejects.toMatchObject({ status: 404 });
       await expect(readCommunityPost(post.id, respondent)).rejects.toMatchObject({ status: 404 });
+      expect((await readCommunityPost(post.id, owner)).post).not.toHaveProperty("gameCard");
       expect((await readCommunityPost(post.id, owner)).post).toMatchObject({ status: "pending", isOwner: true });
       await moderateCommunityContent(moderator, "post", post.id, 0, "published", "Synthetic evidence reviewed");
       const published = (await readCommunityPost(post.id)).post;
@@ -220,6 +233,7 @@ describe("community PostgreSQL visibility and deletion", () => {
       expect(await cleanupCommunityImages()).toMatchObject({ deleted: 1, retry: 0 });
       expect((await database.pool.query("SELECT count(*)::int AS n FROM public.community_image_objects")).rows[0].n).toBe(0);
     } finally {
+      vi.unstubAllEnvs();
       await database.pool?.end().catch(() => undefined);
       // Pool.end can resolve before its client sockets have finished closing.
       // Do not let DROP DATABASE terminate those connections mid-shutdown.

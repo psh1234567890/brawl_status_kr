@@ -58,6 +58,7 @@ export interface BattlePlayer {
 export interface BattleLogItem {
   battleTime: string;
   event: {
+    id?: number;
     mode?: string;
     map?: string;
   };

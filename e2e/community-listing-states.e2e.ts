@@ -96,6 +96,19 @@ test("the search boundary and focus indicator have visible contrast and color ch
   expect(reduced.split(",").every(duration => Number.parseFloat(duration) === 0)).toBe(true);
 });
 
+test("removing a post also closes an already open photo", async ({ page }) => {
+  await open(page);
+  const labels = getCommunityListingMessages("en");
+  await page.getByRole("button", { name: "Show rows" }).click();
+  await page.getByRole("button", { name: labels.imageUnavailable + " · " + labels.retry + " · Fixture map guide" }).click();
+  const dialog = page.getByRole("dialog", { name: labels.zoom });
+  await expect(dialog).toBeVisible();
+  // The modal makes outside controls inert. Simulate an external list update.
+  await page.getByRole("button", { name: "Show empty", includeHidden: true }).dispatchEvent("click");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("status")).toHaveText(getCommunityMessages("en").empty);
+});
+
 test("the loading and failed photo states fit all ten locale layouts", async ({ page }) => {
   for (const [index, locale] of locales.entries()) {
     await open(page, locale, [360, 390, 1280][index % 3]);

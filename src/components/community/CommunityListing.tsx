@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useEarlyInput } from "../../hooks/useEarlyInput";
 import { getCommunityEngagementMessages } from "../../i18n/communityEngagementMessages";
 import { getCommunityImageMessages } from "../../i18n/communityImageMessages";
@@ -50,6 +50,12 @@ export default function CommunityListing({
   const [preview, setPreview] = useState<CommunityImage | null>(null);
   const photoDialog = useRef<HTMLDialogElement>(null);
   const headingId = useId();
+  // Revoke the image immediately while the list revalidates or loses this post.
+  const previewVisible = preview && status === "ready" &&
+    posts.some(post => post.images.some(image => image.id === preview.id));
+  useEffect(() => {
+    if (preview && !previewVisible) photoDialog.current?.close();
+  }, [preview, previewVisible]);
   const visibleCategories = ["all", "popular", ...categories] as const;
   const activeCategory = filters.category === "popular" && !rankingEnabled ? "all" : filters.category;
   const activeSort = filters.sort === "recommended" && !rankingEnabled ? "latest" : filters.sort;
@@ -139,7 +145,7 @@ export default function CommunityListing({
         <h2 id={headingId}>{labels.zoom}</h2>
         <button type="button" onClick={() => photoDialog.current?.close()}>{labels.close}</button>
       </div>
-      {preview && <ListingPhoto key={preview.id} photo={preview}
+      {preview && previewVisible && <ListingPhoto key={preview.id} photo={preview}
         alt={getCommunityImageMessages(locale).alt} fallback={labels.imageUnavailable} />}
     </dialog>
   </section>;

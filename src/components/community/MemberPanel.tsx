@@ -166,7 +166,17 @@ function Activity(props:Props & {tab:CommunityMemberTab;select:(tab:CommunityMem
     }).catch(cause=>{
       if (!controller.signal.aborted) show({locale,tab,scopeVersion:version,state:"error",error:errorCode(cause)});
     });
-    return ()=>controller.abort();
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        show(undefined);
+        reload();
+      }
+    };
+    window.addEventListener("pageshow", restore);
+    return () => {
+      controller.abort();
+      window.removeEventListener("pageshow", restore);
+    };
   },[locale,userId,tab,page,version]);
   return <CommunityMemberActivity locale={locale} scopeVersion={version} tab={tab} result={result}
     onTabChange={next=>{select(next);reload();}} onMore={()=>{show(old=>old?.state==="ready" ? {...old,loadingMore:true} : old);more(n=>n+1);}}

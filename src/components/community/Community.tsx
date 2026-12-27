@@ -47,10 +47,18 @@ export function useCommunityRead<T>(url: string | null, scope: string) {
     void communityRequest<T>(url, "GET", undefined, controller.signal)
       .then(data => { if (!controller.signal.aborted) setState({ key, data }); })
       .catch(() => { if (!controller.signal.aborted) setState({ key, error: true }); });
-    return () => controller.abort();
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) setRevision(value => value + 1);
+    };
+    window.addEventListener("pageshow", restore);
+    return () => {
+      controller.abort();
+      window.removeEventListener("pageshow", restore);
+    };
   }, [url, key]);
   // Account changes hide the previous account's pending content immediately.
   return { data: state?.key === key ? state.data : undefined, error: state?.key === key && state.error,
+    initial: revision === 0 && state === null,
     loading: url !== null && state?.key !== key, refresh: () => setRevision(value => value + 1) };
 }
 export function CommunityRules({ locale }: { locale: Locale }) {
@@ -386,7 +394,7 @@ function Thread({ id, locale, scope, viewerVersion, userId, guest, enabled, canW
   }
   return <section className={styles.content}>
     <Link className={styles.secondary} href={localizedHref(locale, "/community")}>{copy.back}</Link>
-    {result.loading && preview && <article className={styles.postArticle}>
+    {result.initial && result.loading && preview && <article className={styles.postArticle}>
       <h2>{preview.title}</h2><p>{preview.description}</p>
     </article>}
     {result.loading && <p role="status" className={styles.notice}>{copy.loading}</p>}

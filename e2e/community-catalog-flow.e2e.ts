@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Pool } from "pg";
+import { verifyLifecycle } from "./fixtures/communityLifecycle";
 import { test, expect } from "./fixtures/auth";
 
 const url = process.env.DATABASE_URL;
@@ -53,14 +54,16 @@ test("one post across map, brawler and board, inline member comment and moderati
     await picker.selectOption(String(brawlerId));
     const form = guest.getByRole("form");
     await form.locator("input[name=title]").fill(title);
-    await form.locator("textarea[name=body]").fill("What works on this map?");
+    await form.locator("select[name=category]").selectOption("question");
+    await form.locator("textarea[name=body]").fill("What works on this map when the other team controls both lanes?");
     await form.locator("input[type=password]").fill(randomUUID());
     await form.getByRole("checkbox").check();
     const submitted = guest.waitForResponse(r => new URL(r.url()).pathname === "/api/community/guest");
     await form.locator("button[type=submit]").click();
     const created = await submitted;
     expect(created.status()).toBe(201);
-    id = (await created.json()).id;
+    const questionId: string = (await created.json()).id;
+    id = questionId;
     const href = "/en/community/" + id;
     await expect(guest.getByRole("link", { name: title })).toHaveAttribute("href", href);
     const listUrl = new URL(queries[0]);
@@ -103,13 +106,25 @@ test("one post across map, brawler and board, inline member comment and moderati
     await pool.query("CREATE SCHEMA IF NOT EXISTS analytics_private");
     await pool.query("CREATE TABLE IF NOT EXISTS analytics_private.usage_admin_allowlist(user_id uuid PRIMARY KEY)");
     await pool.query("INSERT INTO analytics_private.usage_admin_allowlist VALUES ($1)",[member]);
-    const hide = await api.patch("/api/admin/community", { headers, data: {
-      expectedUserId: member, kind:"post", id, revision:0, status:"hidden", note:"Test visibility",
-    } });
-    expect(hide.status()).toBe(200);
+    await verifyLifecycle({ api, board: await context.newPage(), reader: await visitor.newPage(), id: questionId, title, member, headers,
+      listings: [board, listUrl.href, brawlerUrl] });
+    const reloaded = guest.waitForResponse(r => r.url().includes("/api/community/catalog?"));
+    await guest.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    expect((await reloaded).status()).toBe(200);
+    await expect(guest.getByRole("button", { name: "Write the first post" })).toBeVisible();
+    await expect(guest.getByRole("link", { name: title })).toHaveCount(0);
     expect(await submit("Late comment")).toBe(404);
     await expect(page.getByRole("link", { name: title })).toHaveCount(0);
     for (const path of [board, listUrl.href, brawlerUrl]) expect(await feed(path)).toEqual([]);
+    // A hidden post must remain recoverable with its original reply and both decisions.
+    const retained = await pool.query(`
+      SELECT p.title, p.status, p.review_revision, c.body,
+        (SELECT count(*)::int FROM community_moderation_log WHERE post_id = p.id) AS decisions
+      FROM community_posts p JOIN community_comments c ON c.post_id = p.id
+      WHERE p.id = $1`, [id]);
+    expect(retained.rows).toEqual([{
+      title, status: "hidden", review_revision: 2, body: "Try lane control", decisions: 2,
+    }]);
     const post = (catalog: object) => api.post("/api/community/posts", { headers, data: {
       expectedUserId: member, title: "Build", body: "Member setup", locale: "en", acceptRules: true, catalog,
     } });

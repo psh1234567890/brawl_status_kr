@@ -1,0 +1,33 @@
+.picker {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  max-inline-size: 100%;
+  color: var(--theme-text, #232238);
+  font-size: .875rem;
+  font-weight: 700;
+}
+
+.picker select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  padding: 4px 8px;
+  border: 1px solid var(--theme-control-border, #80748f);
+  border-radius: 8px;
+  background-color: var(--theme-surface, #fff);
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+  transition: border-color var(--theme-color-duration, 0s);
+}
+
+.picker select:focus-visible {
+  outline: 2px solid var(--theme-accent, #5842ce);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .picker select:focus-visible { outline-color: Highlight; }
+}

@@ -54,6 +54,7 @@ export default function CommunityListing({
   const activeCategory = filters.category === "popular" && !rankingEnabled ? "all" : filters.category;
   const activeSort = filters.sort === "recommended" && !rankingEnabled ? "latest" : filters.sort;
   const orderedPosts = [...posts.filter(post => post.pinned), ...posts.filter(post => !post.pinned)];
+  const statusMessage = status === "loading" ? copy.loading : status === "ready" && orderedPosts.length === 0 ? copy.empty : "";
   const dateFormat = new Intl.DateTimeFormat(numberLocales[locale], { dateStyle: "medium" });
 
   function update(changes: Partial<CommunityListingFilters>) {
@@ -95,12 +96,12 @@ export default function CommunityListing({
       </label>
     </div>
 
-    {status === "loading" && <p className={styles.message} role="status">{copy.loading}</p>}
+    <p className={statusMessage ? styles.message : styles.srOnly} role="status">{statusMessage}</p>
     {status === "error" && <div className={styles.message}>
       <p role="alert">{copy.unavailable}</p>
       <button type="button" onClick={onRetry}>{labels.retry}</button>
     </div>}
-    {status === "ready" && (orderedPosts.length > 0 ? <ul className={styles.posts} aria-live="polite">
+    {status === "ready" && orderedPosts.length > 0 && <ul className={styles.posts} aria-live="polite">
       {orderedPosts.map(post => {
         const photo = post.images.find(item => isCommunityId(item.id));
         const date = new Date(post.createdAt);
@@ -120,14 +121,12 @@ export default function CommunityListing({
                 {post.recommendationCount !== undefined && <span>{engagement.recommendations} {post.recommendationCount.toLocaleString(numberLocales[locale])}</span>}
               </div>
             </div>
-            {photo && <button type="button" aria-label={labels.zoom + " · " + post.title}
-              className={styles.thumbnail} onClick={() => openPhoto(photo)}>
-              <ListingPhoto photo={photo} alt="" fallback={labels.imageUnavailable} thumbnail />
-            </button>}
+            {photo && <ListingPhoto key={photo.id} photo={photo} alt="" fallback={labels.imageUnavailable}
+              thumbnail={{ title: post.title, zoom: labels.zoom, retry: labels.retry, onOpen: () => openPhoto(photo) }} />}
           </div>
         </li>;
       })}
-    </ul> : <p className={styles.message} role="status">{copy.empty}</p>)}
+    </ul>}
 
     {status === "ready" && (filters.page > 1 || hasMore) && <div className={styles.pager}>
       {filters.page > 1 && <button type="button" onClick={() => update({ page: filters.page - 1 })}>{copy.previous}</button>}
@@ -177,14 +176,29 @@ function ListingSearch({ locale, field, query, onSearch, onFieldChange }: {
   </form>;
 }
 
-function ListingPhoto({ photo, alt, fallback, thumbnail = false }: {
-  photo: CommunityImage; alt: string; fallback: string; thumbnail?: boolean;
+function ListingPhoto({ photo, alt, fallback, thumbnail }: {
+  photo: CommunityImage; alt: string; fallback: string;
+  thumbnail?: { title: string; zoom: string; retry: string; onOpen: () => void };
 }) {
   const [failed, setFailed] = useState(false);
-  return failed
-    ? <span className={styles.photoFallback}>{thumbnail ? <span aria-hidden="true">▧</span> : fallback}</span>
-    : <Image src={"/api/community/images/" + photo.id} alt={alt}
+  const image = !failed && (
+    <Image src={"/api/community/images/" + photo.id} alt={alt}
       width={photo.width} height={photo.height} unoptimized referrerPolicy="no-referrer"
       loading={thumbnail ? "lazy" : "eager"} onError={() => setFailed(true)}
-      className={thumbnail ? styles.previewImage : styles.fullImage} />;
+      className={thumbnail ? styles.previewImage : styles.fullImage} />
+  );
+  if (thumbnail) {
+    const label = (failed ? fallback + " · " + thumbnail.retry : thumbnail.zoom) + " · " + thumbnail.title;
+    return (
+      <button type="button" className={styles.thumbnail} aria-label={label}
+        title={failed ? fallback : undefined} onClick={thumbnail.onOpen}>
+        {failed ? <span className={styles.photoFallback} aria-hidden="true">▧</span> : image}
+      </button>
+    );
+  }
+
+  return <>
+    {image}
+    <p className={failed ? styles.photoFallback : styles.srOnly} role="status">{failed ? fallback : ""}</p>
+  </>;
 }

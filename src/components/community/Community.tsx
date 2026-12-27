@@ -22,6 +22,8 @@ import type { CommunityPostViewer } from "./CommunityPostActions";
 import type { CommunityReportPayload } from "./CommunityGuestActions";
 import styles from "./community.module.css";
 
+const MemberPanel = dynamic(() => import("./MemberPanel"));
+const ProfileLink = dynamic(() => import("./MemberPanel").then(module=>module.ProfileLink));
 const GameCardPublished = dynamic(() => import("./GameCardPublished"));
 const PostActions = dynamic(() => import("./CommunityPostActions"));
 const CommentThread = dynamic(() => import("./CommunityThread"));
@@ -96,20 +98,22 @@ function errorMessage(error: unknown, locale: Locale) {
 export function CommunityBoard({ locale }: { locale: Locale }) {
   const account = useAccount();
   const userId = account.status === "account" ? account.account?.id : undefined;
-  return <Board key={locale} locale={locale} userId={userId}
+  return <Board key={locale} locale={locale} userId={userId} members={!!account.communityMembersEnabled}
     ranking={!!account.communityEngagementEnabled && (account.status === "guest" || account.status === "account")}
     canBookmark={!!account.account?.onboardingComplete} />;
 }
 
-function Board({ locale, userId, ranking, canBookmark }: { locale: Locale; userId?: string; ranking: boolean; canBookmark: boolean }) {
+function Board({ locale, userId, ranking, canBookmark, members }: { members:boolean; locale: Locale; userId?: string; ranking: boolean; canBookmark: boolean }) {
   const [filters, setFilters] = useState<CommunityListingFilters>({
     category: "all", sort: "latest", field: "title", query: "", mine: false, page: 1,
   });
-  // A public listing is independent of session hydration. Clear private search
+  // Member feeds respect per-account blocks. Clear private search
   // state before rendering another account or sending a public request.
   const [owner, setOwner] = useState(userId);
+  const [scopeVersion, advance] = useState(0);
   if (owner !== userId) {
     setOwner(userId);
+    advance(scopeVersion+1);
     if (filters.mine || filters.bookmarks) setFilters({ category: "all", sort: "latest", field: "title", query: "", mine: false, page: 1 });
   }
   if ((!ranking && (filters.category === "popular" || filters.sort === "recommended")) || (filters.bookmarks && (!canBookmark || !ranking))) {
@@ -120,8 +124,9 @@ function Board({ locale, userId, ranking, canBookmark }: { locale: Locale; userI
   if (userId && filters.mine) params.set("mine", "1");
   const result = useCommunityRead<{ posts: CommunityListingPost[]; hasMore: boolean }>(
     (filters.bookmarks ? "/api/community/bookmarks?" : "/api/community/posts?") + params,
-    (filters.mine || filters.bookmarks) && userId ? userId : "public");
+    (members || filters.mine || filters.bookmarks) && userId ? userId : "public");
   return <section className={styles.content}>
+    {members && canBookmark && userId && <MemberPanel key={userId} scopeVersion={scopeVersion} userId={userId} locale={locale} refresh={result.refresh} />}
     <CommunityListing rankingEnabled={ranking} showBookmarks={canBookmark} key={filters.mine || filters.bookmarks ? userId : "public"} locale={locale} filters={filters} posts={result.data?.posts ?? []}
       status={result.loading ? "loading" : result.error ? "error" : "ready"}
       hasMore={!!result.data?.hasMore} canShowMine={!!userId} onChange={setFilters} onRetry={result.refresh} />
@@ -331,6 +336,9 @@ function Thread({ id, locale, scope, viewerVersion, userId, guest, enabled, canW
     const content = <>
       {kind === "post" && <h2>{entry.title}</h2>}
       {!nested && <EntryMeta entry={entry} locale={locale} badges={!enabled} />}
+      {published && entry.publicId && <ProfileLink key={entry.publicId} publicId={entry.publicId} locale={locale}
+        userId={canWrite && !entry.isOwner ? userId : undefined}
+        refresh={()=>kind==="post" ? router.replace(localizedHref(locale,"/community")) : refresh()} />}
       {nested && entry.kind === "correction" && <strong>{copy.correction}</strong>}
       {!nested && entry.replyTo && <p className={styles.notice}>↳ {aliases.get(entry.replyTo) ?? copy.comments}</p>}
       {children}

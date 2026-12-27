@@ -1,8 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { growthTab } from "../../i18n/communityGrowthTab";
+import type { GrowthPeriod, GrowthReport } from "../../utils/communityGrowth";
+import type { CommunityGrowthProps } from "./CommunityGrowth";
 import { useRouter } from "next/navigation";
-import { getAccountSnapshot } from "../../hooks/useAccount";
+import { getAccountSnapshot, useAccount } from "../../hooks/useAccount";
 import { localizedHref, type Locale } from "../../i18n/config";
 import { getCommunityMemberMessages } from "../../i18n/communityMemberMessages";
 import { isCommunityId } from "../../utils/community";
@@ -190,15 +194,36 @@ function Activity(props:Props & {tab:CommunityMemberTab;select:(tab:CommunityMem
     onPreferenceChange={data=>mutate(props,"preferences",data,reload)} />;
 }
 
-export default function MemberPanel(props:Props) {
-  const [panel,toggle] = useState<"edit"|"activity"|null>(null);
+const CommunityGrowth = dynamic(() => import("./CommunityGrowth"));
+
+function Growth({ locale, userId, scopeVersion }: Pick<CommunityGrowthProps,"locale"|"scopeVersion"> & {userId:string}) {
+  // Changing back to the original period must not reuse a prior response, even on a fast round trip.
+  const [{ period, sequence }, select] = useState<{period: GrowthPeriod; sequence: number}>({ period: "day", sequence: 0 });
+  const read = useCommunityRead<GrowthReport>("/api/community/growth?period=" + period,
+    "growth:" + scopeVersion + ":" + sequence, userId);
+  const result: CommunityGrowthProps["result"] = read.loading
+    ? { state: "loading", scopeVersion }
+    : read.data?.period === period
+      ? { state: "ready", scopeVersion, data: read.data }
+      : { state: "error", scopeVersion, error: read.code === "ACCOUNT_MISMATCH" ? "LOGIN_REQUIRED" : read.code ?? "COMMUNITY_UNAVAILABLE" };
+
+  return <CommunityGrowth locale={locale} period={period} scopeVersion={scopeVersion} result={result}
+    onPeriodChange={next => select(prev => ({period: next, sequence: prev.sequence + 1}))} onRetry={read.refresh} />;
+}
+
+export default function MemberPanel(props:Props & {members:boolean; growth:boolean; scopeVersion:number}) {
+  const tag = useAccount().account?.defaultPlayerTag;
+  const [panel,toggle] = useState<"edit"|"activity"|"growth"|null>(null);
   const [tab,select] = useState<CommunityMemberTab>("posts");
   const copy = getCommunityMemberMessages(props.locale);
   return <>
-    <div className={styles.pager}>
-      {(["edit","activity"] as const).map(key=><button key={key} type="button" className={styles.secondary}
+    <div className={styles.memberActions}>
+      {props.members && (["edit","activity"] as const).map(key=><button key={key} type="button" className={styles.secondary}
         aria-expanded={panel===key} onClick={()=>toggle(panel===key ? null : key)}>{copy[key]}</button>)}
+      {props.growth && <button type="button" className={styles.secondary} aria-expanded={panel==="growth"}
+        onClick={()=>toggle(panel==="growth" ? null : "growth")}>{growthTab[props.locale]}</button>}
     </div>
+    {panel==="growth" && props.growth && <Growth key={tag} userId={props.userId} locale={props.locale} scopeVersion={props.scopeVersion} />}
     {panel==="edit" && <Editor {...props} cancel={()=>toggle(null)} />}
     {panel==="activity" && <Activity tab={tab} select={select} {...props} />}
   </>;

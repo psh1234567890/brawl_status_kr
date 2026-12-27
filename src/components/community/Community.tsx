@@ -115,11 +115,12 @@ export function CommunityBoard({ locale }: { locale: Locale }) {
   const account = useAccount();
   const userId = account.status === "account" ? account.account?.id : undefined;
   return <Board participation={!!account.communityParticipationEnabled && (account.status === "guest" || account.status === "account")} key={locale} locale={locale} userId={userId} members={!!account.communityMembersEnabled}
+    growth={account.communityGrowthEnabled === true && !account.deletionIntentActive}
     ranking={!!account.communityEngagementEnabled && (account.status === "guest" || account.status === "account")}
     canBookmark={!!account.account?.onboardingComplete} />;
 }
 
-function Board({ locale, userId, ranking, canBookmark, members, participation }: { participation: boolean; members:boolean; locale: Locale; userId?: string; ranking: boolean; canBookmark: boolean }) {
+function Board({ locale, userId, ranking, canBookmark, members, participation, growth }: { growth: boolean; participation: boolean; members:boolean; locale: Locale; userId?: string; ranking: boolean; canBookmark: boolean }) {
   const [filters, setFilters] = useState<CommunityListingFilters>({
     category: "all", sort: "latest", field: "title", query: "", mine: false, page: 1,
   });
@@ -142,7 +143,8 @@ function Board({ locale, userId, ranking, canBookmark, members, participation }:
     (filters.bookmarks ? "/api/community/bookmarks?" : "/api/community/posts?") + params,
     (members || filters.mine || filters.bookmarks) && userId ? userId : "public");
   return <section className={styles.content}>
-    {members && canBookmark && userId && <MemberPanel key={userId} scopeVersion={scopeVersion} userId={userId} locale={locale} refresh={result.refresh} />}
+    {(members || growth) && canBookmark && userId && <MemberPanel key={JSON.stringify([userId, members, growth])}
+      members={members} growth={growth} scopeVersion={scopeVersion} userId={userId} locale={locale} refresh={result.refresh} />}
     {participation && <ParticipationPanel key={userId ?? "guest"} locale={locale} userId={userId} scopeVersion={scopeVersion} canWrite={canBookmark} />}
     <CommunityListing rankingEnabled={ranking} showBookmarks={canBookmark} key={filters.mine || filters.bookmarks ? userId : "public"} locale={locale} filters={filters} posts={result.data?.posts ?? []}
       status={result.loading ? "loading" : result.error ? "error" : "ready"}

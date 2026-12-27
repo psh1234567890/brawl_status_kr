@@ -37,6 +37,10 @@
 .comment { padding: 14px 0; border-bottom: 1px solid var(--theme-divider, #e5e5e9); }
 .comment[data-kind="correction"] { border-left: 3px solid var(--theme-accent, #5842ce); padding-left: 16px; }
 .comment .body { font-size: 14px; margin: 14px 0; }
+.memberActions { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 12px; }
+.memberActions + section { margin-bottom: 16px; }
+.memberActions > button { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.memberActions > button[aria-expanded="true"] { border-color: currentColor; background: var(--theme-subtle-surface, #f6f3ff); }
 .pager { display: flex; justify-content: space-between; gap: 12px; margin-top: 24px; }
 .adminEntry { border-bottom: 1px solid var(--theme-divider, #e5e5e9); padding-block: 24px; }
 .adminEntry h2 { font-size: 19px; font-weight: 750; }

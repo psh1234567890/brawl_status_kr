@@ -22,6 +22,12 @@ import type { CommunityPostViewer } from "./CommunityPostActions";
 import type { CommunityReportPayload } from "./CommunityGuestActions";
 import styles from "./community.module.css";
 
+import type { CommunityPollEditorValue } from "./CommunityPollEditor";
+import type { PollResult } from "../../utils/communityParticipation";
+
+const PollEditor = dynamic(() => import("./CommunityPollEditor"));
+const Poll = dynamic(() => import("./CommunityPoll"));
+const ParticipationPanel = dynamic(() => import("./ParticipationPanel"));
 const MemberPanel = dynamic(() => import("./MemberPanel"));
 const ProfileLink = dynamic(() => import("./MemberPanel").then(module=>module.ProfileLink));
 const GameCardPublished = dynamic(() => import("./GameCardPublished"));
@@ -30,23 +36,24 @@ const CommentThread = dynamic(() => import("./CommunityThread"));
 const GuestForm = dynamic(() => import("./CommunityGuestForm"));
 const GuestActions = dynamic(() => import("./CommunityGuestActions"));
 
-export async function communityRequest<T>(url: string, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
+export async function communityRequest<T>(url: string, method = "GET", body?: unknown, signal?: AbortSignal, expectedUserId?: string): Promise<T> {
   const response = await fetch(url, { method, credentials: "same-origin", cache: "no-store", signal,
+    ...(expectedUserId ? { headers: { "X-Expected-User-Id": expectedUserId } } : {}),
     ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
   const data = await response.json();
   if (!response.ok) throw new Error(typeof data.error === "string" ? data.error : "UNAVAILABLE");
   return data as T;
 }
-export function useCommunityRead<T>(url: string | null, scope: string) {
+export function useCommunityRead<T>(url: string | null, scope: string, expectedUserId?: string) {
   const [revision, setRevision] = useState(0);
-  const key = `${scope}:${url}:${revision}`;
-  const [state, setState] = useState<{ key: string; data?: T; error?: boolean } | null>(null);
+  const key = `${scope}:${expectedUserId ?? ""}:${url}:${revision}`;
+  const [state, setState] = useState<{ key: string; data?: T; error?: boolean; code?: string } | null>(null);
   useEffect(() => {
     if (!url) return;
     const controller = new AbortController();
-    void communityRequest<T>(url, "GET", undefined, controller.signal)
+    void communityRequest<T>(url, "GET", undefined, controller.signal, expectedUserId)
       .then(data => { if (!controller.signal.aborted) setState({ key, data }); })
-      .catch(() => { if (!controller.signal.aborted) setState({ key, error: true }); });
+      .catch(error => { if (!controller.signal.aborted) setState({ key, error: true, code: error instanceof Error ? error.message : "UNAVAILABLE" }); });
     const restore = (event: PageTransitionEvent) => {
       if (event.persisted) setRevision(value => value + 1);
     };
@@ -55,9 +62,10 @@ export function useCommunityRead<T>(url: string | null, scope: string) {
       controller.abort();
       window.removeEventListener("pageshow", restore);
     };
-  }, [url, key]);
+  }, [url, key, expectedUserId]);
   // Account changes hide the previous account's pending content immediately.
   return { data: state?.key === key ? state.data : undefined, error: state?.key === key && state.error,
+    code: state?.key === key ? state.code : undefined,
     initial: revision === 0 && state === null,
     loading: url !== null && state?.key !== key, refresh: () => setRevision(value => value + 1) };
 }
@@ -106,12 +114,12 @@ function errorMessage(error: unknown, locale: Locale) {
 export function CommunityBoard({ locale }: { locale: Locale }) {
   const account = useAccount();
   const userId = account.status === "account" ? account.account?.id : undefined;
-  return <Board key={locale} locale={locale} userId={userId} members={!!account.communityMembersEnabled}
+  return <Board participation={!!account.communityParticipationEnabled && (account.status === "guest" || account.status === "account")} key={locale} locale={locale} userId={userId} members={!!account.communityMembersEnabled}
     ranking={!!account.communityEngagementEnabled && (account.status === "guest" || account.status === "account")}
     canBookmark={!!account.account?.onboardingComplete} />;
 }
 
-function Board({ locale, userId, ranking, canBookmark, members }: { members:boolean; locale: Locale; userId?: string; ranking: boolean; canBookmark: boolean }) {
+function Board({ locale, userId, ranking, canBookmark, members, participation }: { participation: boolean; members:boolean; locale: Locale; userId?: string; ranking: boolean; canBookmark: boolean }) {
   const [filters, setFilters] = useState<CommunityListingFilters>({
     category: "all", sort: "latest", field: "title", query: "", mine: false, page: 1,
   });
@@ -135,6 +143,7 @@ function Board({ locale, userId, ranking, canBookmark, members }: { members:bool
     (members || filters.mine || filters.bookmarks) && userId ? userId : "public");
   return <section className={styles.content}>
     {members && canBookmark && userId && <MemberPanel key={userId} scopeVersion={scopeVersion} userId={userId} locale={locale} refresh={result.refresh} />}
+    {participation && <ParticipationPanel key={userId ?? "guest"} locale={locale} userId={userId} scopeVersion={scopeVersion} canWrite={canBookmark} />}
     <CommunityListing rankingEnabled={ranking} showBookmarks={canBookmark} key={filters.mine || filters.bookmarks ? userId : "public"} locale={locale} filters={filters} posts={result.data?.posts ?? []}
       status={result.loading ? "loading" : result.error ? "error" : "ready"}
       hasMore={!!result.data?.hasMore} canShowMine={!!userId} onChange={setFilters} onRetry={result.refresh} />
@@ -168,6 +177,9 @@ export function CommunityForm({ locale, userId, postId, replyTo, onSubmitted, ca
   const [invalidField, setInvalidField] = useState("");
   const [images, setImages] = useState<CommunityImage[]>([]);
   const [uploading, setUploading] = useState(false);
+  const participation = useAccount().communityParticipationEnabled === true && !postId;
+  const [poll, setPoll] = useState<CommunityPollEditorValue>();
+  const [now] = useState(() => Date.now());
   const [photoReset, setPhotoReset] = useState(0);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -195,9 +207,22 @@ export function CommunityForm({ locale, userId, postId, replyTo, onSubmitted, ca
     }
     setBusy(true);
     try {
-      const result = await communityRequest<{ id: string }>(postId ? `/api/community/posts/${postId}/comments` : "/api/community/posts", "POST", body);
+      let draft;
+      if (participation && poll?.enabled) {
+        const { validatePollEditor } = await import("./CommunityPollEditor");
+        const validated = validatePollEditor(poll, body.imageIds, Date.now());
+        if (validated.state === "invalid") {
+          const { getParticipationMessages } = await import("../../i18n/communityParticipationMessages");
+          setError(getParticipationMessages(locale)[validated.reason]);
+          return;
+        }
+        if (validated.state === "ready") draft = validated.poll;
+      }
+      if (getAccountSnapshot().account?.id !== userId) throw new Error("ACCOUNT_MISMATCH");
+      const result = await communityRequest<{ id: string }>(postId ? `/api/community/posts/${postId}/comments` : "/api/community/posts", "POST", draft ? { ...body, poll: draft } : body);
+      if (getAccountSnapshot().account?.id !== userId) return;
       if (!isCommunityId(result.id)) throw new Error("UNAVAILABLE");
-      form.reset(); setImages([]); setPhotoReset(value => value + 1); onSubmitted(result.id);
+      form.reset(); setImages([]); setPoll(undefined); setPhotoReset(value => value + 1); onSubmitted(result.id);
     } catch (cause) {
       if (cause instanceof Error && cause.message === "NOT_FOUND" && onMissing) onMissing();
       else setError(errorMessage(cause, locale));
@@ -213,6 +238,9 @@ export function CommunityForm({ locale, userId, postId, replyTo, onSubmitted, ca
     </select></label>}
     {!postId && <label className={styles.field}>{copy.titleLabel}<input name="title" required placeholder={hints.titleHint} aria-describedby={invalidField === "title" ? `${formId}-error` : undefined} aria-invalid={invalidField === "title"} /></label>}
     {!postId && photos}
+    {participation && <PollEditor locale={locale} value={poll} scopeVersion={photoReset} now={now}
+      attachments={images.map((image, index) => ({ id: image.id, name: String(index + 1) }))}
+      busy={busy || uploading} onChange={setPoll} />}
     <label className={styles.field}>{postId ? copy.commentLabel : copy.bodyLabel}<textarea name="body" required placeholder={postId ? hints.commentHint : hints.bodyHint} rows={postId ? 3 : 10} aria-describedby={invalidField === "body" ? `${formId}-error` : undefined} aria-invalid={invalidField === "body"} /></label>
     <details className={styles.optionalAttachments}><summary>{postId ? copy.attachments : copy.evidenceLabel}</summary>{postId && photos}{links}</details>
     <p className={styles.agreement}>{copy.agreement}</p>
@@ -301,9 +329,10 @@ function Thread({ id, locale, scope, viewerVersion, userId, guest, enabled, canW
   const [editing, setEditing] = useState<{ id: string; mode: "reply" | "edit" | "withdraw" } | null>(null);
   const [commentPage, setCommentPage] = useState(1);
   const [sent, setSent] = useState(false);
-  const result = useCommunityRead<{ post: CommunityEntry; comments: CommunityEntry[]; hasMoreComments: boolean;
+  const participation = useAccount().communityParticipationEnabled;
+  const result = useCommunityRead<{ poll?: PollResult; post: CommunityEntry; comments: CommunityEntry[]; hasMoreComments: boolean;
     engagement?: { viewer: CommunityPostViewer; recommendationCount: number } }>(
-    `/api/community/posts/${id}?commentPage=${commentPage}`, scope);
+    `/api/community/posts/${id}?commentPage=${commentPage}`, scope, participation ? userId : undefined);
   const post = result.data?.post;
   const engagement = result.data?.engagement;
   const grouped = !!engagement && post?.status === "published";
@@ -401,6 +430,22 @@ function Thread({ id, locale, scope, viewerVersion, userId, guest, enabled, canW
     {result.error && <p role="alert" className={styles.error}>{copy.unavailable}</p>}
     {post && <><article className={styles.postArticle}>
       {entryContent(post, "post", post.isOwner && post.status === "published" && <p role="status" className={styles.success}>{copy.postSent}</p>)}
+      {participation && result.data?.poll && post.status === "published" &&
+        <Poll locale={locale} postId={id} scopeVersion={viewerVersion} viewer={canWrite ? "member" : scope === "guest" ? "guest" : "readonly"}
+          result={{ state: "ready", postId: id, scopeVersion: viewerVersion, data: result.data.poll }}
+          onSignIn={() => router.push(localizedHref(locale, "/account"))} onRetry={result.refresh}
+          onVote={async selected => {
+            if (!userId || getAccountSnapshot().account?.id !== userId) return { error: "ACCOUNT_MISMATCH" };
+            try {
+              const saved = await communityRequest<{ selected: number[] }>("/api/community/posts/" + id + "/vote", "PUT", { expectedUserId: userId, selected });
+              result.refresh();
+              return saved;
+            } catch (error) {
+              const code = error instanceof Error ? error.message : "UNAVAILABLE";
+              if (["POLL_CLOSED", "ALREADY_VOTED", "NOT_FOUND"].includes(code)) result.refresh();
+              return { error: code };
+            }
+          }} />}
       {post.gameCard && <GameCardPublished locale={locale} card={post.gameCard} labels={post.gameCardLabels}
         id={post.id} onUnavailable={() => refresh()} />}
       {engagement && !(post.authorType === "guest" && muted.has(threadKey(post))) &&

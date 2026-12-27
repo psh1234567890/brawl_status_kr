@@ -46,6 +46,7 @@ export const ACCOUNT_USER_RATE_LIMIT_SCOPES = [
   "community-post-user-day",
   "community-comment-user-hour",
   "community-action-user-minute",
+  "community-growth-user-minute",
   "community-withdraw-user-hour",
   "community-moderate-user-hour",
   "community-image-attempt-user-hour",

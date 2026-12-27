@@ -87,6 +87,8 @@ describe("account-only encrypted backup PostgreSQL integration", () => {
         }
         await source.query("INSERT INTO public.community_post_actions(post_id,user_id,action) VALUES ($1,$2,'bookmark'),($1,$3,'recommend')",
           [postId, userId, index ? survivorId : deletedId]);
+        await source.query("INSERT INTO community_blocks(user_id,blocked_id) VALUES ($1,$2)", [userId,index ? survivorId : deletedId]);
+        await source.query("INSERT INTO community_notification_reads(user_id,event_id,comment_id) VALUES ($1,$2,$2)", [survivorId,commentId]);
         const imageId = randomUUID();
         const imagePath = "community/" + imageId + ".webp";
         await source.query("INSERT INTO public.community_image_objects(object_path) VALUES ($1)", [imagePath]);
@@ -129,8 +131,13 @@ describe("account-only encrypted backup PostgreSQL integration", () => {
       expect((await restore.query("SELECT map_id,mode_id,map_topic,brawler_ids,brawler_topic,patch_number,game_card FROM community_posts WHERE author_id=$1",[survivorId])).rows)
         .toEqual([{map_id:101,mode_id:"7",map_topic:"guide",brawler_ids:[201],brawler_topic:"setup",patch_number:2,game_card:[1,0,null]}]);
       expect((await restore.query("SELECT count(*)::int AS n FROM community_post_actions")).rows[0].n).toBe(4);
+      for (const table of ["community_blocks", "community_notification_reads"]) {
+        expect((await restore.query("SELECT * FROM " + table)).rowCount).toBe(2);
+      }
       const result = await applyDeletionManifest(restore, manifest, secret, new Date(), { revokeRestoredAuthentication: true });
       expect((await restore.query("SELECT user_id,action FROM community_post_actions")).rows).toEqual([{ user_id: survivorId, action: "bookmark" }]);
+      expect((await restore.query("SELECT * FROM community_blocks")).rowCount).toBe(0);
+      expect((await restore.query("SELECT * FROM community_notification_reads")).rowCount).toBe(1);
       expect(result).toMatchObject({ deletedUsers: 1, revokedSessions: 1, removedVerifications: 1 });
       expect((await restore.query("SELECT id FROM public.auth_users")).rows).toEqual([{ id: survivorId }]);
       expect((await restore.query("SELECT count(*)::int AS count FROM public.competitive_results")).rows[0].count).toBe(1);

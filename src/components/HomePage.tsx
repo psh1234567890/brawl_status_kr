@@ -91,7 +91,7 @@ function PopularSlot({ locale }: { locale: Locale }) {
     observer.observe(anchor.current);
     return () => observer.disconnect();
   }, [enabled, near]);
-  return enabled ? <div ref={anchor}>{near && <HomePopular locale={locale} />}</div> : null;
+  return enabled ? <div ref={anchor}>{near && <HomePopular key={account.account?.id ?? account.status} locale={locale} />}</div> : null;
 }
 
 export default function Home({ locale, catalog }: { locale: Locale; catalog: CatalogNames }) {

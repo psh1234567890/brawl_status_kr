@@ -13,7 +13,7 @@ export function EvidencePhotos({ images, locale }: { images: CommunityImage[]; l
     <img src={`/api/community/images/${photo.id}`} alt={`${copy.alt} ${index + 1}`} width={photo.width} height={photo.height} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
   </a>)}</div>;
 }
-async function preparePhoto(file: File) {
+export async function preparePhoto(file: File, maxSide = 1600) {
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("INVALID_IMAGE_TYPE");
   if (file.size === 0 || file.size > 8 * 1024 * 1024) throw new Error("IMAGE_TOO_LARGE");
   const url = URL.createObjectURL(file);
@@ -22,7 +22,7 @@ async function preparePhoto(file: File) {
     image.src = url;
     await image.decode();
     if (image.naturalWidth * image.naturalHeight > 40_000_000) throw new Error("INVALID_IMAGE");
-    const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+    const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));

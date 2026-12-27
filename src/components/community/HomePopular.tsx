@@ -18,7 +18,7 @@ export default function HomePopular({ locale }: { locale: Locale }) {
     async function load() {
       try {
         const response = await fetch("/api/community/popular?" + new URLSearchParams({ locale, period }),
-          { cache: "no-store", credentials: "omit", signal });
+          { cache: "no-store", credentials: "same-origin", signal });
         if (!response.ok) throw new Error("COMMUNITY_UNAVAILABLE");
         const value = await response.json();
         if (value.locale !== locale || value.period !== period || !Array.isArray(value.posts)) throw new Error("INVALID_FEED");

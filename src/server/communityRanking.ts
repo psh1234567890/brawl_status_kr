@@ -18,7 +18,8 @@ export function invalidateRankings(locale?: Locale) {
 }
 
 export async function rankedPosts<T extends { id: string }>(locale: Locale, period: Period,
-  load: (days: number, ids?: string[]) => Promise<T[]>) {
+  load: (days: number, ids?: string[]) => Promise<T[]>, personalized = false) {
+  if (personalized) return load(days[period]);
   const key = locale + ":" + period;
   const cached = candidates.get(key);
   const now = Date.now();

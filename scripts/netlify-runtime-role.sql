@@ -35,6 +35,8 @@ BEGIN
     ('public', 'competitive_rounds',         'r', true, 'SELECT,INSERT,UPDATE,DELETE'),
     ('public', 'competitive_results',        'r', true, 'SELECT,INSERT,DELETE'),
     ('public', 'community_post_actions',     'r', true, 'SELECT,INSERT,DELETE'),
+    ('public', 'community_blocks',           'r', true, 'SELECT,INSERT,DELETE'),
+    ('public', 'community_notification_reads','r', true, 'SELECT,INSERT'),
     ('public', 'community_profiles',         'r', true, 'SELECT,INSERT,UPDATE'),
     ('public', 'community_posts',            'r', true, 'SELECT,INSERT,UPDATE'),
     ('public', 'community_comments',         'r', true, 'SELECT,INSERT,UPDATE'),

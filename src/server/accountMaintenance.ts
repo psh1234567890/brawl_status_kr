@@ -53,7 +53,7 @@ export async function cleanupExpiredAccountData() {
 export async function cleanupCommunityImages(deadline?: AbortSignal) {
   deadline?.throwIfAborted();
   const expired = await db.$client.query(
-    "DELETE FROM public.community_images WHERE post_id IS NULL AND comment_id IS NULL AND created_at <= now() - interval '24 hours'",
+    "DELETE FROM public.community_images WHERE NOT is_avatar AND post_id IS NULL AND comment_id IS NULL AND created_at <= now() - interval '24 hours'",
   );
   // Wait past the bounded upload timeout before deleting. This covers an
   // account being deleted while its upload is still in flight.

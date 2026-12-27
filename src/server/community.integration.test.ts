@@ -202,7 +202,8 @@ describe("community PostgreSQL visibility and deletion", () => {
       expect((await popularPosts("en","month")).posts.map(row => row.id)).toEqual([long.id]);
 
       const rls = await database.pool.query("SELECT relname, relrowsecurity FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relname LIKE 'community_%' AND relkind = 'r'");
-      expect(rls.rows).toHaveLength(7);
+      expect(rls.rows).toHaveLength(9);
+      expect(rls.rows.map(row => row.relname)).toEqual(expect.arrayContaining(["community_blocks","community_notification_reads"]));
       expect(rls.rows.every(row => row.relrowsecurity)).toBe(true);
       await admin.query(`CREATE ROLE "${reader}" NOLOGIN`); roleCreated = true;
       const client = await database.pool.connect();
@@ -210,6 +211,9 @@ describe("community PostgreSQL visibility and deletion", () => {
         await client.query(`GRANT USAGE ON SCHEMA public TO "${reader}"`);
         await client.query(`SET ROLE "${reader}"`);
         await expect(client.query("SELECT * FROM public.community_posts")).rejects.toMatchObject({ code: "42501" });
+        for (const table of ["community_blocks","community_notification_reads"]) {
+          await expect(client.query("SELECT * FROM public." + table)).rejects.toMatchObject({code:"42501"});
+        }
         await client.query("RESET ROLE");
         await client.query(`GRANT SELECT ON public.community_posts,public.community_post_actions TO "${reader}"`);
         await client.query(`SET ROLE "${reader}"`);

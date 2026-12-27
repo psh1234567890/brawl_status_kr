@@ -1,4 +1,5 @@
 import "server-only";
+import { visibleAuthor } from "./communityVisibility";
 import { db } from "../db";
 import { CommunityError } from "../utils/community";
 import { invalidateRankings } from "./communityRanking";
@@ -30,7 +31,7 @@ export function actionView(row: ActionRow, viewer?: string) {
 
 export async function readPostActions(id: string, viewer?: string) {
   const { rows } = await db.$client.query<ActionRow>(`SELECT p.author_id, ${actionFields}
-    FROM public.community_posts p WHERE p.id=$1 AND p.status='published'`, [id, viewer ?? null]);
+    FROM public.community_posts p WHERE p.id=$1 AND p.status='published'${visibleAuthor("$2","p.author_id")}`, [id, viewer ?? null]);
   if (!rows.length) throw new CommunityError(404, "NOT_FOUND");
   return actionView(rows[0],viewer);
 }
@@ -40,7 +41,8 @@ export async function setPostAction(userId: string, id: string, change: Change) 
   try {
     await client.query("BEGIN");
     // Serialize against moderation, withdrawal and simultaneous changes on this post.
-    const { rows } = await client.query("SELECT author_id, locale FROM public.community_posts WHERE id=$1 AND status='published' FOR UPDATE", [id]);
+    const { rows } = await client.query(`SELECT author_id, locale FROM public.community_posts p WHERE id=$1 AND status='published'${visibleAuthor("$2","p.author_id")} FOR UPDATE`,
+      process.env.COMMUNITY_MEMBERS_ENABLED === "1" ? [id,userId] : [id]);
     if (!rows.length) throw new CommunityError(404, "NOT_FOUND");
     const recommend = change.action === "recommend";
     if (recommend && change.enabled && rows[0].author_id === userId) throw new CommunityError(403, "SELF_RECOMMENDATION");
@@ -64,7 +66,7 @@ export async function setPostAction(userId: string, id: string, change: Change) 
 export async function pinPost(actorId: string, id: string, revision: number, pinned: boolean, note: string) {
   // Changing a notice must not silently approve pending or withdrawn content.
   const result = await db.$client.query(`WITH changed AS (
-      UPDATE public.community_posts SET pinned=$3, review_revision=review_revision+1
+      UPDATE public.community_posts SET pinned=$3, pinned_at=CASE WHEN $3 THEN coalesce(pinned_at,now()) END, review_revision=review_revision+1
       WHERE id=$1 AND review_revision=$2 AND status='published' RETURNING id
     )
     INSERT INTO public.community_moderation_log (id,post_id,actor_id,decision,reason)

@@ -72,14 +72,14 @@ export async function attachCommunityImages(client: PoolClient, userId: string, 
   if (!ids.length) return;
   // Lock before checking ownership/binding so concurrent submissions or removal
   // cannot reuse the same upload or steal another member's pending evidence.
-  const result = await client.query("SELECT id FROM public.community_images WHERE id = ANY($1::uuid[]) AND owner_id = $2 AND ready AND post_id IS NULL AND comment_id IS NULL AND created_at > now() - interval '24 hours' ORDER BY id FOR UPDATE", [ids, userId]);
+  const result = await client.query("SELECT id FROM public.community_images WHERE id = ANY($1::uuid[]) AND owner_id = $2 AND ready AND NOT is_avatar AND post_id IS NULL AND comment_id IS NULL AND created_at > now() - interval '24 hours' ORDER BY id FOR UPDATE", [ids, userId]);
   if (result.rowCount !== ids.length) throw new CommunityError(400, "IMAGE_EXPIRED");
   const column = kind === "post" ? "post_id" : "comment_id";
   await client.query(`UPDATE public.community_images SET ${column} = $2 WHERE id = ANY($1::uuid[])`, [ids, contentId]);
 }
 export async function checkCommunityImageDrafts(userId: string, input: { imageIds: string[] }) {
   if (!input.imageIds.length) return;
-  const result = await db.$client.query("SELECT id FROM public.community_images WHERE id = ANY($1::uuid[]) AND owner_id = $2 AND ready AND post_id IS NULL AND comment_id IS NULL AND created_at > now() - interval '24 hours'", [input.imageIds, userId]);
+  const result = await db.$client.query("SELECT id FROM public.community_images WHERE id = ANY($1::uuid[]) AND owner_id = $2 AND ready AND NOT is_avatar AND post_id IS NULL AND comment_id IS NULL AND created_at > now() - interval '24 hours'", [input.imageIds, userId]);
   if (result.rowCount !== input.imageIds.length) throw new CommunityError(400, "IMAGE_EXPIRED");
 }
 export async function readCommunityImage(id: string, viewer?: string, admin = false) {
@@ -89,16 +89,18 @@ export async function readCommunityImage(id: string, viewer?: string, admin = fa
     LEFT JOIN public.community_comments c ON c.id = i.comment_id
     LEFT JOIN public.community_posts cp ON cp.id = c.post_id
     WHERE i.id = $1 AND i.ready AND (
-      (i.post_id IS NULL AND i.comment_id IS NULL AND i.created_at > now() - interval '24 hours' AND i.owner_id = $2::uuid)
+      (i.is_avatar AND (i.owner_id=$2::uuid OR ($4 AND EXISTS (
+        SELECT FROM public.community_profiles a WHERE a.user_id=i.owner_id AND a.show_avatar))))
+      OR (NOT i.is_avatar AND i.post_id IS NULL AND i.comment_id IS NULL AND i.created_at > now() - interval '24 hours' AND i.owner_id = $2::uuid)
       OR ((i.post_id IS NOT NULL OR i.comment_id IS NOT NULL) AND
         (i.owner_id = $2::uuid OR $3 OR p.status = 'published' OR (c.status = 'published' AND cp.status = 'published')))
-    )`, [id, viewer ?? null, admin]);
+    )`, [id, viewer ?? null, admin, process.env.COMMUNITY_MEMBERS_ENABLED === "1"]);
   if (!result.rows[0]) throw new CommunityError(404, "NOT_FOUND");
   const stream = await getCommunityImageObject(result.rows[0].object_path);
   if (!stream) throw new CommunityError(404, "NOT_FOUND");
   return { stream, ...result.rows[0] };
 }
 export async function removeCommunityImage(id: string, userId: string) {
-  const result = await db.$client.query("DELETE FROM public.community_images WHERE id = $1 AND owner_id = $2 AND post_id IS NULL AND comment_id IS NULL RETURNING id", [id, userId]);
+  const result = await db.$client.query("DELETE FROM public.community_images WHERE id = $1 AND owner_id = $2 AND NOT is_avatar AND post_id IS NULL AND comment_id IS NULL RETURNING id", [id, userId]);
   if (!result.rowCount) throw new CommunityError(404, "NOT_FOUND");
 }

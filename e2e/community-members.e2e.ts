@@ -1,0 +1,134 @@
+import { randomUUID } from "node:crypto";
+import sharp from "sharp";
+import { Pool } from "pg";
+import { test, expect } from "./fixtures/auth";
+
+const url = process.env.DATABASE_URL;
+const enabled = process.env.COMMUNITY_MEMBERS_ENABLED === "1";
+test.skip(!url || process.env.COMMUNITY_GUEST_UI_TEST !== "1");
+if (url && (!["127.0.0.1","localhost","[::1]"].includes(new URL(url).hostname) || !new URL(url).pathname.endsWith("_test"))) {
+  throw new Error("Disposable database required");
+}
+const me = "/api/community/me";
+const profiles = "/api/community/profiles/";
+const posts = "/api/community/posts";
+const images = "/api/community/images";
+
+test("member endpoints fail closed when disabled", async ({request}) => {
+  test.skip(enabled);
+  for (const endpoint of [me,profiles+randomUUID()]) expect((await request.get(endpoint)).status()).toBe(404);
+  expect((await request.post(me+"?action=profile")).status()).toBe(404);
+});
+
+test("private profile, photo lifecycle, optimistic revisions and account removal", async ({context,baseURL,syntheticAccount,browser}) => {
+  test.skip(!enabled);
+  test.setTimeout(60000);
+  const visitor = await browser.newContext({baseURL});
+  const db = new Pool({connectionString:url,max:1});
+  const api = context.request;
+  const expectedUserId = syntheticAccount.userId;
+  const headers = { Origin:baseURL!, "X-Expected-User-Id":expectedUserId };
+  const profile = () => api.get(me,{headers});
+  const save = (input:object) => api.post(me+"?action=profile",{headers,data:{expectedUserId,...input}});
+  try {
+    expect((await visitor.request.get(me)).status()).toBe(401);
+    expect((await api.get(me,{headers:{"x-expected-user-id":randomUUID()}})).ok()).toBe(false);
+    const fresh = await (await profile()).json();
+    expect(fresh).toMatchObject({publicId:null,revision:0,draft:{nickname:"",avatarId:null},visibility:{bio:false,avatar:false,playerTag:false,favoriteBrawler:false}});
+    expect(JSON.stringify(fresh)).not.toContain(syntheticAccount.email);
+    const data = await sharp({create:{width:20,height:20,channels:3,background:"red"}}).png().toBuffer();
+    const photo = await api.post(images,{headers:{...headers,"Content-Type":"image/png"},data});
+    expect(photo.status()).toBe(201);
+    const avatarId = (await photo.json()).id;
+    const draft = {...fresh.draft,nickname:"루프 친구",bio:"맵 공략",playerTag:"#PPPPP",avatarId};
+    const edit = {revision:0,draft,visibility:fresh.visibility};
+    for (const bad of [{nickname:"운 영자"},{nickname:"test@example.com"},{bio:"https://example.com"},{verified:true},{playerTag:"invalid"}]) {
+      expect((await save({...edit,draft:{...draft,...bad}})).status()).toBe(400);
+    }
+    expect((await save({...edit,expectedUserId:randomUUID()})).ok()).toBeFalsy();
+    const saved = await save(edit);
+    expect(saved.status()).toBe(200);
+    const { publicId } = await saved.json();
+    expect(publicId).not.toBe(expectedUserId);
+    const view = () => visitor.request.get(profiles+publicId);
+    expect(await (await view()).json()).toEqual({publicId,nickname:draft.nickname});
+    expect((await view()).headers()["cache-control"]).toContain("no-store");
+    expect((await visitor.request.get(profiles+expectedUserId)).status()).toBe(404);
+    expect((await save(edit)).status()).toBe(409);
+    expect((await save({...edit,revision:1,draft:{...draft,avatarId:randomUUID()}})).status()).toBe(400);
+    expect((await (await profile()).json()).draft).toEqual(draft);
+    const image = images+"/"+avatarId;
+    expect((await visitor.request.get(image)).status()).toBe(404);
+    await db.query("UPDATE community_images SET created_at=now()-interval '48 hours' WHERE id=$1",[avatarId]);
+    expect((await api.get(image)).status()).toBe(200);
+    const visibility = {...fresh.visibility,avatar:true,bio:true,playerTag:true};
+    expect((await save({...edit,visibility,revision:1})).status()).toBe(200);
+    expect(await (await view()).json()).toEqual({publicId,nickname:draft.nickname,bio:draft.bio,playerTag:"#PPPPP",avatarId});
+    expect((await visitor.request.get(image)).status()).toBe(200);
+    expect((await api.delete(image,{headers,data:{expectedUserId}})).status()).toBe(404);
+    expect((await db.query("SELECT rules_version,accepted_at FROM community_profiles WHERE user_id=$1",[expectedUserId])).rows[0]).toEqual({rules_version:null,accepted_at:null});
+    expect((await save({...edit,revision:2})).status()).toBe(200);
+    expect((await visitor.request.get(image)).status()).toBe(404);
+    await db.query("DELETE FROM auth_users WHERE id=$1",[expectedUserId]);
+    expect((await view()).status()).toBe(404);
+    expect((await db.query("SELECT FROM community_images WHERE id=$1",[avatarId])).rowCount).toBe(0);
+    expect((await db.query("SELECT FROM community_image_objects WHERE object_path=$1",["community/"+avatarId+".webp"])).rowCount).toBe(1);
+  } finally { await visitor.close(); await db.end(); }
+});
+
+test("replies, notices, receipts, blocking and private bookmarks respect publication", async ({context,syntheticAccount,baseURL}) => {
+  test.skip(!enabled);
+  const api = context.request;
+  const db = new Pool({connectionString:url,max:1});
+  const expectedUserId = syntheticAccount.userId;
+  const headers = { Origin:baseURL!, "X-Expected-User-Id":expectedUserId };
+  const act = (action:string,values:object) => api.post(me+"?action="+action,{headers,data:{expectedUserId,...values}});
+  const tab = async (name:string) => {
+    const response = await api.get(me+"?tab="+name,{headers});
+    expect(response.status()).toBe(200);
+    return response.json();
+  };
+  const inbox = () => tab("notifications");
+  const [other,post,notice,comment,root,reply] = Array.from({length:6},()=>randomUUID());
+  try {
+    expect(await inbox()).toMatchObject({items:[],preferences:{notice:false,reply:true}});
+    expect((await act("preferences",{notice:true,reply:true})).status()).toBe(200);
+    await db.query("INSERT INTO auth_users(id,name,email) VALUES ($1,'Secret',$2)",[other,other+"@example.invalid"]);
+    const {rows:[{public_id:publicId}]} = await db.query("INSERT INTO community_profiles(user_id,alias,rules_version,nickname) VALUES ($1,'Loop-000000000099','test','Other') RETURNING public_id",[other]);
+    await db.query(`INSERT INTO community_posts(id,author_id,locale,title,body,status,evidence_urls,pinned,pinned_at)
+      VALUES ($1,$2,'ko','My post','Synthetic fixture only.','published','[]',false,NULL),
+        ($3,$4,'ko','Notice','Synthetic fixture only.','published','[]',true,now())`,[post,expectedUserId,notice,other]);
+    await db.query(`INSERT INTO community_comments(id,post_id,author_id,kind,body,status,reply_to)
+      VALUES ($1,$2,$3,'opinion','Response','published',NULL),($4,$5,$6,'opinion','Comment','published',NULL),
+      ($7,$5,$3,'opinion','New reply','published',$4)`,[comment,post,other,root,notice,expectedUserId,reply]);
+    await db.query("INSERT INTO community_post_actions(post_id,user_id,action) VALUES ($1,$2,'bookmark'),($1,$2,'recommend')",[notice,expectedUserId]);
+    expect((await tab("posts")).items[0].id).toBe(post);
+    expect((await tab("comments")).items[0].id).toBe(root);
+    expect((await tab("bookmarks")).items[0].id).toBe(notice);
+    expect(await inbox()).toMatchObject({unreadCount:3,items:expect.arrayContaining([expect.objectContaining({id:notice,kind:"notice"}),expect.objectContaining({id:reply,kind:"reply"})])});
+    expect((await act("read",{id:root})).status()).toBe(404);
+    for (let i=0;i<2;i++) expect((await act("read",{id:comment})).status()).toBe(200);
+    expect((await inbox()).unreadCount).toBe(2);
+    const detail = async () => (await api.get(posts+"/"+post)).json();
+    expect((await detail()).comments[0]).toMatchObject({publicId,alias:"Other"});
+    expect((await act("block",{publicId,blocked:true})).status()).toBe(200);
+    expect((await tab("blocked")).items).toEqual([{publicId,nickname:"Other"}]);
+    expect((await detail()).comments).toEqual([]);
+    for (const name of ["bookmarks","notifications","comments"]) expect((await tab(name)).items).toEqual([]);
+    for (const path of [posts+"/"+notice,profiles+publicId]) expect((await api.get(path)).status()).toBe(404);
+    expect(await (await api.get(posts+"?summary=1")).text()).not.toContain(notice);
+    expect(await (await api.get("/api/community/popular")).text()).not.toContain(notice);
+    expect((await act("read",{id:notice})).status()).toBe(404);
+    expect((await act("block",{publicId,blocked:false})).status()).toBe(200);
+    expect((await inbox()).unreadCount).toBe(2);
+    await db.query("UPDATE community_posts SET status='hidden' WHERE id=$1",[notice]);
+    expect(await inbox()).toMatchObject({items:[{id:comment,read:true}],unreadCount:0});
+    expect((await tab("bookmarks")).items).toEqual([]);
+    for (const reply of [false,true]) expect((await act("preferences",{notice:false,reply})).status()).toBe(200);
+    expect((await inbox()).items).toEqual([]);
+    await act("block",{publicId,blocked:true});
+    await db.query("DELETE FROM auth_users WHERE id=$1",[other]);
+    expect((await tab("blocked")).items).toEqual([]);
+    expect((await db.query("SELECT FROM community_notification_reads WHERE user_id=$1",[expectedUserId])).rowCount).toBe(0);
+  } finally { await db.query("DELETE FROM auth_users WHERE id=$1",[other]); await db.end(); }
+});

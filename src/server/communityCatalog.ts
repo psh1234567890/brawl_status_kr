@@ -1,4 +1,5 @@
 import "server-only";
+import { memberAlias, visibleAuthor } from "./communityVisibility";
 import { db } from "../db";
 import { isLocale } from "../i18n/config";
 import { CommunityError, communityPage, redactCommunityText } from "../utils/community";
@@ -73,15 +74,15 @@ export function catalogQuery(params: URLSearchParams) {
     target: { kind: "brawler" as const, brawlerId: decimal(params.get("brawlerId")) } };
 }
 
-export async function catalogPosts({ locale, target, tab, page }: ReturnType<typeof catalogQuery>) {
+export async function catalogPosts({ locale, target, tab, page }: ReturnType<typeof catalogQuery>, viewer?: string) {
   const args = [locale, tab, (page - 1) * 12, ...(target.kind === "map" ? [target.mapId, target.modeId] : [target.brawlerId])];
   const filter = target.kind === "map" ? "p.map_topic=$2 AND p.map_id=$4 AND p.mode_id=$5"
     : "p.brawler_topic=$2 AND p.brawler_ids @> ARRAY[$4::int]";
   const result = await db.$client.query(`SELECT p.id,p.title,p.category,p.created_at,p.patch_number,
-    p.author_id IS NULL AS guest,coalesce(a.alias,p.guest_alias) AS alias,
+    p.author_id IS NULL AS guest,${memberAlias("p.guest_alias")} AS alias,
     (SELECT count(*)::int FROM public.community_comments c WHERE c.post_id=p.id AND c.status='published') AS comments
     FROM public.community_posts p LEFT JOIN public.community_profiles a ON p.author_id=a.user_id
-    WHERE p.status='published' AND p.locale=$1 AND ${filter}
+    WHERE p.status='published' AND p.locale=$1 AND ${filter}${viewer ? visibleAuthor("$" + args.push(viewer), "p.author_id") : ""}
     ORDER BY p.created_at DESC,p.id DESC LIMIT 13 OFFSET $3`,args);
   const current = patch();
   return { locale, target, tab, hasMore: result.rows.length > 12 && page < 999,

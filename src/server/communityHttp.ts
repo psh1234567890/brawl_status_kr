@@ -15,6 +15,9 @@ export function communityError(error: unknown) {
 export async function optionalCommunityUser(request: Request) {
   try { return (await getAuthenticatedAccount(request)).userId; } catch { return undefined; }
 }
+export function communityViewer(request: Request) {
+  if (process.env.COMMUNITY_MEMBERS_ENABLED === "1" && request.headers.has("cookie")) return optionalCommunityUser(request);
+}
 export async function requireCommunityAdmin(request: Request) {
   try {
     const account = await getAuthenticatedAccount(request);

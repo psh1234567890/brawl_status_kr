@@ -43,7 +43,7 @@ export default function CatalogPanel(props: PanelProps) {
     async function load() {
       try {
         const response = await fetch("/api/community/catalog?" + params, {
-          signal: controller.signal, credentials: "omit", cache: "no-store",
+          signal: controller.signal, credentials: "same-origin", cache: "no-store",
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error);

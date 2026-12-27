@@ -338,7 +338,7 @@ function Thread({ id, locale, scope, viewerVersion, userId, guest, enabled, canW
     const content = <>
       {kind === "post" && <h2>{entry.title}</h2>}
       {!nested && <EntryMeta entry={entry} locale={locale} badges={!enabled} />}
-      {published && entry.publicId && <ProfileLink key={entry.publicId} publicId={entry.publicId} locale={locale}
+      {scope !== "loading" && published && entry.publicId && <ProfileLink key={entry.publicId} publicId={entry.publicId} locale={locale}
         userId={canWrite && !entry.isOwner ? userId : undefined}
         refresh={()=>kind==="post" ? router.replace(localizedHref(locale,"/community")) : refresh()} />}
       {nested && entry.kind === "correction" && <strong>{copy.correction}</strong>}

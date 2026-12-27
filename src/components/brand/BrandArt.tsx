@@ -1,8 +1,10 @@
+"use client";
+
 import Image from "next/image";
 import styles from "./brand.module.css";
 
 export function BrandCharacter({ id, className = "", silhouette = false, eager = false }: { id: number; className?: string; silhouette?: boolean; eager?: boolean }) {
-  return <Image src={`https://cdn.brawlify.com/brawlers/model/${id}.png`} alt="" width={320} height={400} unoptimized loading={eager ? "eager" : "lazy"} className={`${styles.character} ${silhouette ? styles.silhouette : ""} ${className}`} />;
+  return <Image src={`https://cdn.brawlify.com/brawlers/model/${id}.png`} alt="" onError={event=>{event.currentTarget.style.visibility="hidden";}} width={320} height={400} unoptimized loading={eager ? "eager" : "lazy"} className={`${styles.character} ${silhouette ? styles.silhouette : ""} ${className}`} />;
 }
 
 export function BrandArrow({ size = 18 }: { size?: number }) {

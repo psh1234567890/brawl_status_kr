@@ -3,6 +3,7 @@
 import Link from "./AppLink";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
+import ThemeControl from "./ThemeControl";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { localizedHref, type Locale } from "../i18n/config";
 import { getMessages } from "../i18n/messages";
@@ -54,6 +55,7 @@ export default function MobileHeaderMenu({ locale, allSizes = false }: { locale:
         </svg>
       </summary>
       <div className="absolute right-0 top-full z-50 mt-2 w-[min(19rem,calc(100vw-2rem))] max-h-[75dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
+        <div className={allSizes ? "mb-2 min-[1280px]:hidden" : "mb-2"}><ThemeControl locale={locale} /></div>
         <nav aria-label={copy.mainNavigation} className="grid grid-cols-2 gap-1">
           {links.map(([href, label]) => (
             <Link

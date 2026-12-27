@@ -58,3 +58,35 @@ textarea {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Utility-based pages share the same neutral surfaces as the community. */
+html[data-theme="dark"] {
+  --color-gray-50: #2b233e;
+  --color-gray-100: #322b45;
+  --color-gray-200: #514665;
+  --color-gray-300: #716783;
+  --color-gray-400: #b5a9c9;
+  --color-gray-500: #c0b4d2;
+  --color-gray-600: #cbbfd9;
+  --color-gray-700: #dfd6f0;
+  --color-gray-800: #f2eef8;
+  --color-gray-900: #faf5ff;
+  --color-gray-950: #fff;
+  --color-slate-50: #2b233e;
+  --color-slate-100: #322b45;
+  --color-slate-200: #514665;
+  --color-slate-300: #716783;
+  --color-slate-400: #b5a9c9;
+  --color-slate-500: #c0b4d2;
+  --color-slate-600: #cbbfd9;
+  --color-slate-700: #dfd6f0;
+  --color-slate-800: #f2eef8;
+  --color-slate-900: #faf5ff;
+  --color-slate-950: #fff;
+}
+html[data-theme="dark"] :where(.bg-white) { background-color: var(--theme-surface); }
+html[data-theme="dark"] :where(.bg-blue-50,.bg-indigo-50,.bg-violet-50,.bg-blue-100,.bg-indigo-100) { background-color: var(--theme-badge-surface); }
+html[data-theme="dark"] :where(.text-indigo-600,.text-indigo-950,.text-blue-600,.text-blue-950,.text-blue-700,.text-blue-800,.text-blue-900,.text-indigo-700,.text-indigo-800,.text-indigo-900) { color: var(--theme-accent); }
+html[data-theme="dark"] :where(.bg-slate-800,.bg-slate-900,.bg-slate-950,.bg-gray-800,.bg-gray-900,.bg-gray-950) { background-color: #342956; }
+html[data-theme="dark"] :where(.from-blue-50.to-indigo-100) { background:var(--background); }
+html[data-theme="dark"] :where(select option) { background-color: var(--theme-surface); color:var(--theme-text); }

@@ -27,9 +27,19 @@ export function applyTheme(value: ThemePreference) {
     ? (window.matchMedia?.(darkQuery).matches ? "dark" : "light") : selected;
   window.dispatchEvent(new Event(themeEvent));
 }
+let localOverride = false;
+export function restoreTheme() {
+  // A different tab may have saved a change before the storage listener mounted.
+  if (localOverride) return;
+  try { applyTheme(preference(window.localStorage.getItem(themeKey))); }
+  catch { applyTheme(currentPreference()); }
+}
 export function chooseTheme(value: ThemePreference) {
   applyTheme(value);
-  try { window.localStorage.setItem(themeKey,preference(value)); } catch { /* Keep the choice in this tab. */ }
+  try {
+    window.localStorage.setItem(themeKey,preference(value));
+    localOverride = false;
+  } catch { localOverride = true; }
 }
 export function subscribeTheme(notify:()=>void) {
   window.addEventListener(themeEvent,notify);

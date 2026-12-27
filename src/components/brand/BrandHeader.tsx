@@ -3,6 +3,7 @@
 import Link from "../AppLink";
 import { usePathname } from "next/navigation";
 import AccountControl from "../account/AccountControl";
+import ThemeControl from "../ThemeControl";
 import LanguageSwitcher from "../LanguageSwitcher";
 import MobileHeaderMenu from "../MobileHeaderMenu";
 import ServiceNotice from "./ServiceNotice";
@@ -24,6 +25,7 @@ export default function BrandHeader({ locale }: { locale: Locale }) {
       <Link href={localizedHref(locale, "/community")} className={`${styles.communityNav} ${isActiveNavigationItem(pathname, "/community") ? styles.activeNav : ""}`} aria-current={isActiveNavigationItem(pathname, "/community") ? "page" : undefined}>{getCommunityMessages(locale).nav}</Link>
     </nav>
     <div className={styles.liveHeaderActions}>
+      <div className={styles.desktopTheme}><ThemeControl locale={locale} /></div>
       <div className={styles.desktopLanguage}><LanguageSwitcher locale={locale} /></div>
       <AccountControl locale={locale} />
       <MobileHeaderMenu locale={locale} allSizes />

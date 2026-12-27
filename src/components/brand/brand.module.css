@@ -436,3 +436,40 @@
 @media (max-width: 1023px) {
   .hideSavedOnMobile { display: none; }
 }
+
+/* Keep the illustrated hero and filled call-to-action colors independent of the page palette. */
+:global(html[data-theme="dark"]) .page {
+  --ink: var(--theme-text);
+  --muted: var(--theme-muted-text);
+  --line: var(--theme-divider);
+  background: var(--background);
+}
+:global(html[data-theme="dark"]) .page .searchHero {
+  --ink: #232238;
+  --muted: #575267;
+  color: var(--ink);
+  color-scheme: light;
+}
+:global(html[data-theme="dark"]) .page :is(.wordmark,.featureIcon,.discoveryLinks a > svg:first-child,.footerBrand,.desktopNav > a:hover,.profileStats .mainStat strong) { color: var(--theme-accent); }
+:global(html[data-theme="dark"]) .page :is(.footer p,.footer a,.textButton,.gameCategory,.profileStats > div > span,.profileClub,.externalNote,.profileTabs button,.battleRow > span,.chartLabels,.checkLabel) { color: var(--theme-muted-text); }
+:global(html[data-theme="dark"]) .page :is(.profileStats,.profileAction:not(.profileActionPrimary),.featurePrimaryGroup a,.account:hover,.featureNav a:hover,.saved) {
+  background: var(--theme-subtle-surface);
+  color: var(--theme-strong-text);
+  border-color: var(--theme-divider);
+}
+:global(html[data-theme="dark"]) .page .lightButton { color: #232238; }
+:global(html[data-theme="dark"]) .page .filters button[aria-pressed="true"] { color: var(--background); }
+:global(html[data-theme="dark"]) .page :is(button,a,input,select,summary):focus-visible { outline-color: var(--theme-accent); }
+:global(html[data-theme="dark"]) .page .searchHero :is(button,a,input,summary):focus-visible { outline-color: #31226f; }
+@media (prefers-reduced-motion: reduce) {
+  .page :is(button,a), .gameCard .character { transition: none; }
+}
+
+:global(html[data-theme="dark"]) .page .featureNav .featureIcon { color: var(--theme-accent); }
+:global(html[data-theme="dark"]) .page .featureNav .featureCommunity .featureIcon { color: #ffae91; }
+.desktopTheme { display: none; }
+@media (min-width:1280px) {
+  .desktopTheme { display: flex; }
+  .desktopTheme label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .desktopTheme select { max-width: 122px; font-size: 14px; }
+}

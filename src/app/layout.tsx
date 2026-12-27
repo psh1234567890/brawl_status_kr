@@ -11,6 +11,7 @@ import { getConfiguredAdsenseClientId } from "../utils/adsense";
 import ThemeSync from "../components/ThemeSync";
 import { initialThemeScript } from "../utils/theme";
 import "./globals.css";
+import "../components/theme.css";
 
 const siteUrl = "https://www.brawl-o1.site";
 const siteName = "브롤스타즈 전적 검색";

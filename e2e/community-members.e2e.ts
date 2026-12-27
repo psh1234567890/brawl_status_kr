@@ -189,7 +189,16 @@ test("K09 connects to the profile editor, public author card and notification se
   await expect(notice).toBeChecked();
   await expect.poll(async()=> (await (await context.request.get(me+"?tab=notifications",{headers})).json()).preferences.notice).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await page.goto("/community/"+id);
+  // Post JSON can win the race against session hydration. Do not let the
+  // reader open a panel that would then disappear when the viewer changes.
+  let release!:()=>void;
+  const pending = new Promise<void>(resolve=>{release=resolve;});
+  await page.route("**/api/account",async route=>{await pending;await route.continue();});
+  try {
+    await page.goto("/community/"+id,{waitUntil:"domcontentloaded"});
+    await expect(page.getByRole("heading",{name:"테스트 게시글"})).toBeVisible();
+    await expect(button(copy.profile)).toHaveCount(0,{timeout:1000});
+  } finally {release();}
   await button(copy.profile).click();
   const profileCard = page.getByRole("region",{name:copy.profile});
   await expect(profileCard.getByText("맵 탐험가")).toBeVisible();

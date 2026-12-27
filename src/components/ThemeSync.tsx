@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { applyTheme, currentPreference, darkQuery, preference, themeKey } from "../utils/theme";
+import { applyTheme, currentPreference, darkQuery, restoreTheme, themeKey } from "../utils/theme";
 
 export default function ThemeSync() {
   useEffect(()=>{
@@ -12,12 +12,12 @@ export default function ThemeSync() {
     function storage(event: StorageEvent) {
       if (event.key !== themeKey && event.key !== null) return;
       try {
-        if (event.storageArea === window.localStorage) applyTheme(preference(localStorage.getItem(themeKey)));
+        if (event.storageArea === window.localStorage) restoreTheme();
       } catch { /* Retain this tab's selection. */ }
     }
     media?.addEventListener("change",device);
     window.addEventListener("storage",storage);
-    device();
+    restoreTheme();
     return ()=>{
       media?.removeEventListener("change",device);
       window.removeEventListener("storage",storage);

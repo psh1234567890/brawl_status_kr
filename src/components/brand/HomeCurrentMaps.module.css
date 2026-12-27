@@ -30,3 +30,10 @@
   .card strong { font-size: 13px; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 }
+
+:global(html[data-theme="dark"]) .rotation :is(.card,.message) { background: var(--theme-surface); border-color: var(--theme-divider); }
+:global(html[data-theme="dark"]) .rotation .card:hover { background: var(--theme-subtle-surface); border-color: var(--theme-accent); }
+:global(html[data-theme="dark"]) .rotation :is(.mode,.bottom,.message) { color: var(--theme-muted-text); }
+:global(html[data-theme="dark"]) .rotation :is(.heading > a,.recommendation,.message button) { color: var(--theme-accent); }
+:global(html[data-theme="dark"]) .rotation .card strong { color: var(--theme-text); }
+:global(html[data-theme="dark"]) .rotation .remaining { color: #ff8585; }

@@ -18,7 +18,7 @@ type HomeSearchControlsProps = {
   locale: Locale;
   tag: string;
   field: RefObject<HTMLInputElement | null>;
-  loading: boolean;
+  loadingTag: string | null;
   showHelp: boolean;
   favorites: readonly string[];
   recents: readonly string[];
@@ -28,8 +28,9 @@ type HomeSearchControlsProps = {
 };
 
 export function HomeSearchControls({
-  locale, tag, field, loading, showHelp, favorites, recents, profiles, onTagChange, onSearch,
+  locale, tag, field, loadingTag, showHelp, favorites, recents, profiles, onTagChange, onSearch,
 }: HomeSearchControlsProps) {
+  const loading = loadingTag !== null;
   const brand = getBrandMessages(locale);
   const copy = getMessages(locale).home;
   const savedProfiles = new Map(profiles.map(profile => [profile.tag, profile]));
@@ -59,10 +60,11 @@ export function HomeSearchControls({
           <h2>{label} <span>{formatItems(locale, tags.length)}</span></h2>
           <ul>
             {tags.map(savedTag => {
-              const profile = savedProfiles.get(normalizePlayerTag(savedTag));
+              const normalizedTag = normalizePlayerTag(savedTag);
+              const profile = savedProfiles.get(normalizedTag);
               const lastChecked = profile && new Date(profile.checkedAt);
               return <li key={savedTag}>
-                <button type="button" disabled={loading} title={lastChecked
+                <button type="button" disabled={loadingTag === normalizedTag} title={lastChecked
                   ? profileReturnMessages[locale].local + " · " + lastChecked.toLocaleString(numberLocales[locale])
                   : undefined}
                 onClick={() => { sendUsageEvent("profile_reopen"); onSearch(savedTag); }}>

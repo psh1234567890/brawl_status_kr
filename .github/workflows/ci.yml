@@ -68,6 +68,17 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Verify community upgrade from 0022 and restricted writer policies
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          COMMUNITY_RELEASE_TEST_URL: postgresql://postgres:postgres@127.0.0.1:5432/brawl_release_0022_test
+        run: |
+          node --test scripts/netlify-build-check.mjs scripts/netlify-writer-preflight-check.mjs
+          node -e "const c = new (require('pg').Client)({database:'postgres'}); c.connect().then(() => c.query('CREATE DATABASE brawl_release_0022_test')).finally(() => c.end())"
+          node scripts/community-release-check.mjs
+
       - name: Apply account-only migration to disposable PostgreSQL
         run: npm run db:migrate:accounts
         env:

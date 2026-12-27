@@ -234,7 +234,7 @@ export default function Home({ locale, catalog }: { locale: Locale; catalog: Cat
         <section className={search.playerData ? brandStyles.compactSearch : brandStyles.searchHero} aria-label={copy.home.playerSearchAria}>
           <div className={brandStyles.heroContent}>
             {!search.playerData && <><h1 className={brandStyles.multiline}>{brand.hero}</h1><p className={brandStyles.heroIntro}>{brand.intro}</p></>}
-            <HomeSearchControls locale={locale} tag={search.tag} field={tagField} loading={search.loading}
+            <HomeSearchControls locale={locale} tag={search.tag} field={tagField} loadingTag={search.loadingTag}
               showHelp={!search.playerData} favorites={search.favoriteSearches} recents={search.recentSearches}
               profiles={savedProfiles} onTagChange={search.setTag} onSearch={runSearch} />
           </div>

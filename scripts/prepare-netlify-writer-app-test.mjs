@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import pg from "pg";
+import { verifyCommunityWriter } from "./netlify-writer-preflight.mjs";
 
 if (process.env.CI !== "1") throw new Error("Writer integration requires CI=1");
 const adminUrl = new URL(process.env.NETLIFY_WRITER_TEST_ADMIN_URL ?? "");
@@ -53,6 +54,7 @@ try {
   const writer = new pg.Client({ connectionString: writerUrl.toString(), connectionTimeoutMillis: 6000 });
   await writer.connect();
   try {
+    await verifyCommunityWriter(writer);
     const identity = await writer.query("SELECT current_user AS role, current_database() AS db");
     assert.equal(identity.rows[0].role, "brawl_netlify_writer");
     assert.equal(identity.rows[0].db, "brawloop_writer_app_test");

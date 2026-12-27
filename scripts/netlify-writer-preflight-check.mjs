@@ -20,7 +20,7 @@ test("requires approved main context and explicit verified TLS configuration", (
     assert.throws(() => resolveWriterPreflight({...env,DATABASE_URL:url}));
   }
 });
-const good={role:"brawl_netlify_writer",session_role:"brawl_netlify_writer",db:"postgres",read_only:"on",restricted:true,can_read:true,can_truncate:false};
+const good={role:"brawl_netlify_writer",session_role:"brawl_netlify_writer",db:"postgres",read_only:"on",restricted:true,can_read:true,can_truncate:false,community_ready:true};
 test("read-only identity test and cleanup; rejects wrong identity or insecure TLS", async () => {
   const statements=[];
   const makeClient=(row,authorized=true)=>class {
@@ -31,6 +31,9 @@ test("read-only identity test and cleanup; rejects wrong identity or insecure TL
   };
   await verifyWriterConnection(env,makeClient(good));
   assert.equal(statements[0],"BEGIN READ ONLY");
+  assert.deepEqual(statements.slice(-2),["ROLLBACK","END"]);
+  assert.ok(statements.some(sql => sql.includes("community_ballots")));
+  await assert.rejects(verifyWriterConnection(env,makeClient({...good,community_ready:false})), /contract mismatch/);
   assert.deepEqual(statements.slice(-2),["ROLLBACK","END"]);
   await assert.rejects(verifyWriterConnection(env,makeClient({...good,role:"postgres"})));
   assert.deepEqual(statements.slice(-2),["ROLLBACK","END"]);

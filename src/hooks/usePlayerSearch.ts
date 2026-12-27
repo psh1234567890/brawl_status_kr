@@ -131,7 +131,7 @@ export function usePlayerSearch(locale: Locale = "ko") {
   const [skinInventory, setSkinInventory] = useState<PlayerSkinInventoryResponse | null>(null);
   const [skinInventoryStatus, setSkinInventoryStatus] = useState<PlayerSkinInventoryStatus>("idle");
   const [skinInventoryError, setSkinInventoryError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loadingTag, setLoadingTag] = useState<string | null>(null);
   // The battle log and the stored summary load after the profile, so each keeps its own outcome.
   const [battleStatus, setBattleStatus] = useState<LoadStatus>("idle");
   const [summaryStatus, setSummaryStatus] = useState<LoadStatus>("idle");
@@ -159,7 +159,7 @@ export function usePlayerSearch(locale: Locale = "ko") {
     setSkinInventory(null);
     setSkinInventoryStatus("idle");
     setSkinInventoryError("");
-    setLoading(false);
+    setLoadingTag(null);
     setBattleStatus("idle");
     setSummaryStatus("idle");
     setError("");
@@ -262,7 +262,7 @@ export function usePlayerSearch(locale: Locale = "ko") {
       const safeTag = encodeURIComponent(targetTag);
 
       setTag(targetTag);
-      setLoading(true);
+      setLoadingTag(targetTag);
       setBattleStatus("loading");
       setSummaryStatus("loading");
       setError("");
@@ -289,7 +289,7 @@ export function usePlayerSearch(locale: Locale = "ko") {
 
         setPlayerData(profile);
         trackProductAction("search");
-        setLoading(false);
+        setLoadingTag(null);
         const updatedRecent = [
           targetTag,
           ...recentSearches.filter((recentTag) => recentTag !== targetTag),
@@ -314,7 +314,7 @@ export function usePlayerSearch(locale: Locale = "ko") {
           );
         }
       } finally {
-        if (isCurrent()) setLoading(false);
+        if (isCurrent()) setLoadingTag(null);
       }
     },
     [addNotice, copy, followBattleStats, locale, recentSearches, requestBattles, tag],
@@ -431,7 +431,8 @@ export function usePlayerSearch(locale: Locale = "ko") {
     skinInventory,
     skinInventoryStatus,
     skinInventoryError,
-    loading,
+    loading: loadingTag !== null,
+    loadingTag,
     battleStatus,
     summaryStatus,
     error,

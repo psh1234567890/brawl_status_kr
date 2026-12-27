@@ -109,9 +109,11 @@ test("a failed summary is shown as a failure, not as zero stored battles", async
 test("a slow profile for an earlier tag cannot replace the tag searched after it", async ({ page }) => {
   const slowProfile = gate();
   let lateProfileSent = false;
+  const started = gate();
   await mockSearch(page, {
     profile: async (route, tag) => {
       if (tag === tagA) {
+        started.open();
         await slowProfile.opened;
         lateProfileSent = true;
         await route.fulfill({ json: profile(tag) }).catch(() => {});
@@ -121,8 +123,11 @@ test("a slow profile for an earlier tag cannot replace the tag searched after it
     },
   });
   // The search button is disabled while a profile is loading, so the second tag comes from a recent-search chip.
-  await page.addInitScript(recent => localStorage.setItem("recentTags", JSON.stringify([recent])), tagB);
+  await page.addInitScript(tags => localStorage.setItem("recentTags", JSON.stringify(tags)), [tagA, tagB]);
   await page.goto(`/?tag=${tagA}`);
+  await started.opened;
+  await expect(page.getByRole("button", { name: tagA, exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: tagB, exact: true })).toBeEnabled();
   await page.getByRole("button", { name: tagB, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Player 2PYLQ" })).toBeVisible();
 

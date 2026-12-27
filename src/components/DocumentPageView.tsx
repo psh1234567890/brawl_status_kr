@@ -11,7 +11,9 @@ import LanguageSwitcher from "./LanguageSwitcher";
 import PortalLayout from "./PortalLayout";
 import { getCommunityMessages } from "../i18n/communityMessages";
 
-const contactEmail = "seunghunbag76@gmail.com";
+// Switch only after the domain inbox and outbound identity have been verified.
+const contactEmail = process.env.BRAWLOOP_CONTACT_EMAIL === "support@brawl-o1.site"
+  ? "support@brawl-o1.site" : "seunghunbag76@gmail.com";
 
 type DocumentKey = keyof DocumentPageMessages;
 type PageCopy = DocumentPageMessages[DocumentKey];

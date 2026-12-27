@@ -15,6 +15,10 @@ describe("automatic privacy-minimal tag analytics", () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
+  it("does not record a crawler's tag or country", async () => {
+    await recordSearchTag("#9C82J8YPP",new Request("https://example.com",{headers:{"user-agent":"Googlebot/2.1"}}));
+    expect(query).not.toHaveBeenCalled();
+  });
   it("counts a searched tag and country atomically, without visitor identifiers", async () => {
     await recordSearchTag("#9C82J8YPP", new Request("https://example.com", {
       headers: { cookie: "brawl_search_detail_consent=0", "x-vercel-forwarded-for": "203.0.113.8", "x-vercel-ip-country": "KR" },

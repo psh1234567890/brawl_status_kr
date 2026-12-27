@@ -268,7 +268,8 @@ async function reportEntry(payload: CommunityReportPayload) {
   }
 }
 
-export function CommunityPost({ id, locale }: { id: string; locale: Locale }) {
+type PostPreview = {title:string;description:string};
+export function CommunityPost({ id, locale, preview }: { id: string; locale: Locale; preview?:PostPreview }) {
   const account = useAccount();
   const memberId = account.status === "account" ? account.account?.id : undefined;
   const guest = account.status === "guest" && account.communityGuestEnabled === true;
@@ -278,10 +279,11 @@ export function CommunityPost({ id, locale }: { id: string; locale: Locale }) {
   const [session, setSession] = useState({ scope, version: 0 });
   if (session.scope !== scope) setSession({ scope, version: session.version + 1 });
   return <Thread key={JSON.stringify([id, locale, scope, enabled])} id={id} locale={locale}
-    scope={scope} viewerVersion={session.version} userId={memberId} guest={guest} enabled={enabled} canWrite={canWrite} />;
+    preview={!memberId ? preview : undefined} scope={scope} viewerVersion={session.version} userId={memberId} guest={guest} enabled={enabled} canWrite={canWrite} />;
 }
 
-function Thread({ id, locale, scope, viewerVersion, userId, guest, enabled, canWrite }: {
+function Thread({ id, locale, scope, viewerVersion, userId, guest, enabled, canWrite, preview }: {
+  preview?: PostPreview;
   id: string; locale: Locale; scope: string; viewerVersion: number; userId?: string; guest: boolean; enabled: boolean; canWrite: boolean;
 }) {
   const copy = getCommunityMessages(locale);
@@ -384,6 +386,9 @@ function Thread({ id, locale, scope, viewerVersion, userId, guest, enabled, canW
   }
   return <section className={styles.content}>
     <Link className={styles.secondary} href={localizedHref(locale, "/community")}>{copy.back}</Link>
+    {result.loading && preview && <article className={styles.postArticle}>
+      <h2>{preview.title}</h2><p>{preview.description}</p>
+    </article>}
     {result.loading && <p role="status" className={styles.notice}>{copy.loading}</p>}
     {result.error && <p role="alert" className={styles.error}>{copy.unavailable}</p>}
     {post && <><article className={styles.postArticle}>

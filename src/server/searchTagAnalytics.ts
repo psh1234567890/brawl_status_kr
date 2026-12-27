@@ -2,6 +2,7 @@ import "server-only";
 
 import { getContext } from "@netlify/functions";
 import { db } from "../db";
+import { isAutomatedAgent } from "../utils/automatedAgent";
 import { isUsageOptedOut } from "./usageAnalytics";
 import { isValidPlayerTag, normalizePlayerTag } from "../utils/playerTag";
 import { isProductionDeployment } from "./deployment";
@@ -26,7 +27,7 @@ export function searchVisitorCountry(request?: Request): string {
 
 export async function recordSearchTag(tag: string, request?: Request): Promise<void> {
   if (!isProductionDeployment() ||
-      (request && isUsageOptedOut(request)) ||
+      (request && isUsageOptedOut(request)) || isAutomatedAgent(request?.headers.get("user-agent")) ||
       !isValidPlayerTag(tag)) return;
 
   try {

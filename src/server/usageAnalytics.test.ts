@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 const query = vi.hoisted(() => vi.fn());
 vi.mock("../db", () => ({ db: { $client: { query } } }));
-import { classifyPlayerSearchFailure, hasUsageAdminAccess, isUsageAdminUser, isUsageKind, isUsageOptedOut, readUsageLifetime, recordUsageEvents, summarizeLifetime, summarizeUsage, summarizeEngagement, summarizeProductFunnel } from "./usageAnalytics";
+import { classifyPlayerSearchFailure, hasUsageAdminAccess, isUsageAdminUser, isUsageKind, isUsageOptedOut, readUsageLifetime, recordUsageEvent, recordUsageEvents, summarizeLifetime, summarizeUsage, summarizeEngagement, summarizeProductFunnel } from "./usageAnalytics";
 
 describe("anonymous usage analytics", () => {
   it("counts Netlify production page views and suppresses preview and opted-out events", async () => {
@@ -24,6 +24,25 @@ describe("anonymous usage analytics", () => {
       vi.unstubAllEnvs();
       query.mockClear();
     }
+  });
+
+  it("separates automated requests once per batch and never counts them as activity", async () => {
+    const request = new Request("https://example.com",{headers:{"user-agent":"meta-externalagent/1.1"}});
+    vi.stubEnv("VERCEL_ENV","production");
+    vi.stubEnv("BRAWLOOP_NETLIFY_PRODUCTION","1");
+    query.mockClear();
+    try {
+      await recordUsageEvents(["page_view","funnel_active"],request);
+      await recordUsageEvent("player_search_success",request);
+      expect(query.mock.calls.map(call=>call[1])).toEqual([[["automated_usage_request"]],["automated_usage_request"]]);
+      const kind = "automated_usage_request";
+      const rows = [{kind,hour:"2026-10-17 23:00",count:"4"},{kind,hour:"2026-10-18 00:00",count:"3"}] as const;
+      const usage = summarizeUsage([...rows],new Date("2026-10-17T15:00:00Z"));
+      expect(usage).toMatchObject({automatedToday:3,automatedLast7Days:7,last7Days:{visits:0,searches:0,gameEnds:0}});
+      expect(summarizeLifetime([{kind,count:"8",firstSeenAt:"2026-10-01"}])).toMatchObject({
+        automatedAllTime:8,automationFirstSeen:"2026-10-01",trackingStartedAt:null,allTime:{gameEnds:0},
+      });
+    } finally { vi.unstubAllEnvs(); query.mockClear(); }
   });
 
   it("keeps product flow counters out of game totals and reports only their own measurement period", () => {
@@ -120,6 +139,7 @@ describe("anonymous usage analytics", () => {
     expect(lifetime.byGameAllTime).toEqual({ map_quiz: 12, brawler_quiz: 3 });
     expect(lifetime.trackingStartedAt).toBe("2026-07-01T02:00:00Z");
     expect(summarizeLifetime([])).toEqual({
+      automatedAllTime: 0, automationFirstSeen: null,
       allTime: { visits: 0, searches: 0, successfulSearches: 0, gameEnds: 0 },
       byGameAllTime: {}, failureReasonsAllTime: {
         player_search_error_404: 0, player_search_error_429: 0,

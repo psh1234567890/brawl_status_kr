@@ -8,6 +8,8 @@ import {
   numberLocales,
 } from "../i18n/config";
 import { getConfiguredAdsenseClientId } from "../utils/adsense";
+import ThemeSync from "../components/ThemeSync";
+import { initialThemeScript } from "../utils/theme";
 import "./globals.css";
 
 const siteUrl = "https://www.brawl-o1.site";
@@ -107,7 +109,7 @@ export default function RootLayout({
   return (
     <html lang="und" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: documentLangScript }} />
+        <script dangerouslySetInnerHTML={{ __html: initialThemeScript + documentLangScript }} />
       </head>
       <body>
         <script
@@ -123,6 +125,7 @@ export default function RootLayout({
             strategy="beforeInteractive"
           />
         ) : null}
+        <ThemeSync />
         <Suspense fallback={null}><UsageSessionTracker /></Suspense>
         {children}
       </body>

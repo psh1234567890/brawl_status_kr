@@ -3,7 +3,8 @@ import PortalLayout from "../../../components/PortalLayout";
 import { CommunityNewPost } from "../../../components/community/Community";
 import { getCommunityMessages } from "../../../i18n/communityMessages";
 import type { Locale } from "../../../i18n/config";
-export const metadata: Metadata = { title: "커뮤니티 글쓰기", robots: { index: false, follow: false } };
+import { communityMetadata } from "../../../server/communitySeo";
+export const metadata: Metadata = communityMetadata("ko","write");
 export function CommunityNewPageContent({ locale }: { locale: Locale }) {
   const copy = getCommunityMessages(locale);
   return <PortalLayout locale={locale} title={copy.write} description={copy.reviewNotice}><CommunityNewPost locale={locale} /></PortalLayout>;

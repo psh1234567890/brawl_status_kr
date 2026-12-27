@@ -24,6 +24,7 @@ describe("anonymous usage event endpoint", () => {
   });
   it("rejects arbitrary identifiers and forged search events", async () => {
     for (const input of [
+      { event: "automated_usage_request" },
       { event: "player_search_success" },
       { event: "player_search_error_404" },
       { event: "player_search_error_429" },

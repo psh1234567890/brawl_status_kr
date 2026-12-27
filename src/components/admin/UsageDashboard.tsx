@@ -19,6 +19,10 @@ type SearchTagSummary = {
   countries?: Array<{ countryCode: string; searchCount: string }>;
 };
 type Summary = {
+  automatedToday?: number;
+  automatedLast7Days?: number;
+  automatedAllTime?: number;
+  automationFirstSeen?: string | null;
   productFunnel?: ProductSummary;
   engagement?: { today: EngagementCounts; last7Days: EngagementCounts; allTime: EngagementCounts; trackingStartedAt: string | null };
   recentSearchTags: SearchTagSummary[];
@@ -47,6 +51,7 @@ const games: Record<string, string> = {
   higher_lower: "하이어 오어 로어", release_order: "출시 순서 맞추기",
 };
 const activities: Record<string, string> = {
+  automated_usage_request: "자동화 요청",
   funnel_session: "측정 이용 세션", funnel_active: "유효 이용 세션", funnel_search: "검색 성공 포함 세션",
   funnel_followup: "검색 후 다음 행동 세션", funnel_after_meta: "검색 후 추천 확인", funnel_after_compare: "검색 후 비교 완료",
   funnel_after_game: "검색 후 게임 결과 확인", funnel_after_save: "검색 후 저장", funnel_after_share: "검색 후 공유",
@@ -328,6 +333,21 @@ export default function UsageDashboard() {
                 </article>
               ))}
             </div>
+            <section aria-labelledby="automation-title" className="rounded-xl border bg-white p-5 shadow-sm">
+              <h2 id="automation-title" className="text-lg font-black">{periodLabel} 자동화 요청과 참여 세션</h2>
+              <dl className="mt-3 grid grid-cols-2 gap-3">
+                <div><dt>식별된 봇 요청</dt>
+                  <dd className="text-xl font-bold">{data.automationFirstSeen
+                    ? n((period === "today" ? data.automatedToday : period === "week" ? data.automatedLast7Days : data.automatedAllTime) ?? 0) + "건"
+                    : "수집 대기"}</dd></div>
+                <div><dt>주요 기능을 쓴 세션</dt>
+                  <dd className="text-xl font-bold">{data.productFunnel?.trackingStartedAt
+                    ? n((period === "today" ? data.productFunnel.today : period === "week" ? data.productFunnel.last7Days : data.productFunnel.allTime).active)
+                    : "—"}</dd></div>
+              </dl>
+              <p className="mt-3 text-xs leading-5 text-slate-600">검색·이용 통계 API에 도달해 봇으로 식별된 요청만 따로 셉니다. 일반 페이지 크롤링과 브라우저에서 걸러진 요청은 포함되지 않아요. 참여 세션은 검색 성공·추천 확인·비교·게임 등 행동 기준이며 한 사람이 여러 번 집계되거나 미식별 봇이 포함될 수 있어요. 두 수치는 단위가 달라 봇 비율을 계산할 수 없습니다.</p>
+              {data.automationFirstSeen && <p className="mt-2 text-xs">첫 자동화 감지 {new Date(data.automationFirstSeen).toLocaleString("ko-KR", {timeZone:"Asia/Seoul"})} · 이전 통계는 재분류하지 않습니다.</p>}
+            </section>
             {data.productFunnel ? <ProductFunnelPanel summary={data.productFunnel} period={period} label={periodLabel} /> : null}
             {engagement ? <section className="rounded-xl border bg-white p-5 shadow-sm" aria-labelledby="engagement-title">
               <h2 id="engagement-title" className="text-lg font-black">{periodLabel} 재방문·주요 기능 이용</h2>

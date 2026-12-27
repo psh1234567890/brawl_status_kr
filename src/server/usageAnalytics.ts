@@ -1,4 +1,5 @@
 import "server-only";
+import { isAutomatedAgent } from "../utils/automatedAgent";
 import { db } from "../db";
 import { isUsageOptedOut } from "../utils/analyticsOptOut";
 import { clientUsageKinds, engagementFields, emptyEngagement } from "../utils/usageEvents";
@@ -7,7 +8,7 @@ import { isProductionDeployment } from "./deployment";
 export { isUsageOptedOut } from "../utils/analyticsOptOut";
 
 export const usageKinds = [
-  ...clientUsageKinds,
+  ...clientUsageKinds, "automated_usage_request",
   "player_search_success", "player_search_error",
   "player_search_error_404", "player_search_error_429",
   "player_search_error_5xx", "player_search_error_other",
@@ -41,6 +42,7 @@ export async function recordUsageEvent(kind: UsageKind, request?: Request): Prom
   // Preview deployments and browser E2E must not inflate production usage counts.
   if (!isProductionDeployment()) return;
   if (request && isUsageOptedOut(request)) return;
+  if (isAutomatedAgent(request?.headers.get("user-agent"))) kind = "automated_usage_request";
   try {
     await db.$client.query(
       `INSERT INTO analytics_private.usage_hourly (hour_bucket, event_kind, event_count)
@@ -62,6 +64,8 @@ export async function recordUsageEvent(kind: UsageKind, request?: Request): Prom
  */
 export async function recordUsageEvents(kinds: UsageKind[], request?: Request): Promise<void> {
   if (!isProductionDeployment() || (request && isUsageOptedOut(request))) return;
+  // Count one accepted request, not the number of events in its batch.
+  if (isAutomatedAgent(request?.headers.get("user-agent"))) kinds = ["automated_usage_request"];
   try {
     await db.$client.query(
       `INSERT INTO analytics_private.usage_hourly (hour_bucket, event_kind, event_count)
@@ -113,6 +117,8 @@ function emptyCounts() {
 
 export function summarizeLifetime(rows: UsageLifetimeRow[]) {
   const allTime = emptyCounts();
+  let automatedAllTime = 0;
+  let automationFirstSeen: string | null = null;
   const failureReasonsAllTime = emptyFailureBreakdown();
   const byGameAllTime: Record<string, number> = {};
   let trackingStartedAt: string | null = null;
@@ -120,6 +126,11 @@ export function summarizeLifetime(rows: UsageLifetimeRow[]) {
     if (!isUsageKind(row.kind)) continue;
     const count = Number(row.count);
     if (!Number.isSafeInteger(count) || count < 0) continue;
+    if (row.kind === "automated_usage_request") {
+      automatedAllTime += count;
+      automationFirstSeen = row.firstSeenAt;
+      continue;
+    }
     if (!trackingStartedAt || new Date(row.firstSeenAt).getTime() < new Date(trackingStartedAt).getTime()) {
       trackingStartedAt = row.firstSeenAt;
     }
@@ -137,7 +148,7 @@ export function summarizeLifetime(rows: UsageLifetimeRow[]) {
       byGameAllTime[game] = (byGameAllTime[game] ?? 0) + count;
     }
   }
-  return { allTime, byGameAllTime, failureReasonsAllTime, trackingStartedAt };
+  return { automatedAllTime, automationFirstSeen, allTime, byGameAllTime, failureReasonsAllTime, trackingStartedAt };
 }
 
 export function summarizeUsage(
@@ -157,11 +168,17 @@ export function summarizeUsage(
   const failureReasonsToday = emptyFailureBreakdown();
   const failureReasonsLast7Days = emptyFailureBreakdown();
   const cutoff = days[0];
+  let automatedToday = 0, automatedLast7Days = 0;
   for (const row of rows) {
     if (!isUsageKind(row.kind) || Object.hasOwn(engagementFields, row.kind) || Object.hasOwn(productFields, row.kind)) continue;
     const count = Number(row.count);
     if (!Number.isSafeInteger(count) || count < 0) continue;
     const day = row.hour.slice(0, 10);
+    if (row.kind === "automated_usage_request") {
+      if (day === todayKst) automatedToday += count;
+      if (day >= cutoff && day <= todayKst) automatedLast7Days += count;
+      continue;
+    }
     if ((searchFailureKinds as readonly string[]).includes(row.kind)) {
       const kind = row.kind as SearchFailureKind;
       if (day === todayKst) failureReasonsToday[kind] += count;
@@ -188,6 +205,7 @@ export function summarizeUsage(
     }
   }
   return {
+    automatedToday, automatedLast7Days,
     today, last7Days, daily, byGame, byGameToday, failureReasonsToday, failureReasonsLast7Days,
     recentHours: rows.filter(row => row.hour >= new Date(now.getTime() + 9 * 3600_000 - 24 * 3600_000)
       .toISOString().slice(0, 13).replace("T", " ")).slice(0, 35),

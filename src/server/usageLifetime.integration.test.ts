@@ -74,7 +74,8 @@ describe.skipIf(!testUrl)("lifetime usage migration and hourly write trigger", (
       usage_hourly_event_kind_check CHECK (event_kind IN ('visit_session', 'player_search_success'))`);
     const migration = readFileSync(resolve(process.cwd(), "drizzle/20261018021646_product_session_funnel.sql"), "utf8");
     await client.query(migration);
-    const kinds = [...productKinds, "minigame_higher_lower", "minigame_release_order"];
+    await client.query(readFileSync(resolve(process.cwd(), "drizzle/20261227000000_automated_usage.sql"), "utf8"));
+    const kinds = ["automated_usage_request", ...productKinds, "minigame_higher_lower", "minigame_release_order"];
     for (const kind of kinds) {
       await client.query(`INSERT INTO analytics_private.usage_hourly VALUES
         ('2026-10-18T03:00:00Z', $1, 1)`, [kind]);

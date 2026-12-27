@@ -126,10 +126,12 @@ jobs:
       - name: Account and auth end-to-end tests
         run: |
           npx playwright test e2e/account.e2e.ts e2e/auth.e2e.ts e2e/community.e2e.ts
+          COMMUNITY_GUEST_UI_TEST=1 npx playwright test e2e/community-participation.e2e.ts --workers=1 --retries=0
           COMMUNITY_GUEST_UI_TEST=1 COMMUNITY_GUEST_WRITES=1 COMMUNITY_PATCH_NUMBER=2 \
           COMMUNITY_ENGAGEMENT_ENABLED=1 COMMUNITY_CATALOG_ENABLED=1 COMMUNITY_MEMBERS_ENABLED=1 \
           COMMUNITY_SHARING_ENABLED=1 COMMUNITY_PUBLIC_INDEXING=1 \
-          npx playwright test e2e/community-catalog-flow.e2e.ts e2e/community-indexing.e2e.ts --workers=1 --retries=0
+          COMMUNITY_PARTICIPATION_ENABLED=1 COMMUNITY_SEASON_NUMBER=7 \
+          npx playwright test e2e/community-catalog-flow.e2e.ts e2e/community-indexing.e2e.ts e2e/community-participation.e2e.ts --workers=1 --retries=0
         env:
           CI: "1"
           MINIGAMES_E2E_FIXTURES: "1"

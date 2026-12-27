@@ -1,4 +1,5 @@
 import "server-only";
+import { parsePoll, participationEnabled, pollFields, pollView, type PollColumns } from "./communityPoll";
 import { memberAlias, visibleAuthor } from "./communityVisibility";
 import { gameLabels } from "./communityGameLabels";
 import { prepareGameCard, savedGameCard } from "./communityGameCard";
@@ -17,7 +18,7 @@ import { invalidateRankings, rankedPosts, type Period } from "./communityRanking
 import { checkPublicText } from "../utils/communitySafety";
 import type { PoolClient } from "pg";
 
-type Row = {
+type Row = PollColumns & {
   public_id?: string;
   game_card?: (number | null)[];
   recommendation_count?: number; category?: Category; pinned?: boolean; reply_to?: string; report_flags: number;
@@ -112,7 +113,7 @@ export async function listCommunityPosts(locale: Locale, page: number, ownerId?:
 export async function readCommunityPost(id: string, viewer?: string, page = 1) {
   const enabled = process.env.COMMUNITY_ENGAGEMENT_ENABLED === "1";
   const sharing = process.env.COMMUNITY_SHARING_ENABLED === "1";
-  const select = `SELECT ${postColumns()}${enabled ? ", " + actionFields : ""}${sharing ? ", p.game_card" : ""} ${postFrom}`;
+  const select = `SELECT ${postColumns()}${enabled ? ", " + actionFields : ""}${sharing ? ", p.game_card" : ""}${participationEnabled() ? ", " + pollFields : ""} ${postFrom}`;
   const result = await db.$client.query<Row & ActionRow>(`${select} WHERE p.id = $1 AND (p.status = 'published' OR p.author_id = $2::uuid)${visibleAuthor('$2','p.author_id')}`, [id, viewer ?? null]);
   if (!result.rows[0]) throw new CommunityError(404, "NOT_FOUND");
   const comments = await db.$client.query<Row>(`SELECT c.id, c.author_id, c.post_id, c.body, c.kind, c.status, c.created_at, c.review_revision, c.reply_to, c.report_flags, c.moderation_note, c.evidence_urls, a.public_id, ${memberAlias("c.guest_alias")} AS alias, p.locale, ${imageSelect("comment_id", "c")} AS images FROM public.community_comments c LEFT JOIN public.community_profiles a ON a.user_id = c.author_id JOIN public.community_posts p ON p.id = c.post_id WHERE c.post_id = $1 AND (c.status = 'published' OR c.author_id = $2::uuid)${visibleAuthor("$2","c.author_id")} ORDER BY c.created_at DESC, c.id DESC LIMIT 51 OFFSET $3`, [id, viewer ?? null, (page - 1) * 50]);
@@ -120,22 +121,26 @@ export async function readCommunityPost(id: string, viewer?: string, page = 1) {
   const post = dto(row, viewer);
   if (row.status === "published" && row.game_card && row.author_id) post.gameCard = savedGameCard(row.game_card, row.created_at);
   if (post.gameCard) post.gameCardLabels = await gameLabels(post.gameCard, post.locale);
-  return { post,
+  const poll = pollView(row);
+  return { post, ...(poll ? { poll } : {}),
     ...(enabled && result.rows[0].status === "published" ? { engagement: actionView(result.rows[0],viewer) } : {}),
     comments: comments.rows.slice(0, 50).map(row => dto(row, viewer)), hasMoreComments: comments.rows.length > 50 };
 }
-export async function createCommunityPost(userId: string, input: ReturnType<typeof validateCommunityPost> & { category?: Category; catalog?: CatalogLink; gameCard?: unknown }) {
+export async function createCommunityPost(userId: string, input: ReturnType<typeof validateCommunityPost> & { category?: Category; catalog?: CatalogLink; gameCard?: unknown; poll?: unknown }) {
+  const poll = parsePoll(input.poll, input.imageIds);
   const packed = await prepareGameCard(input.gameCard);
   const link = await catalogInsert(input.catalog, 8);
   const cardColumn = packed ? ", game_card" : "";
   const cardValue = packed ? ", $" + (8 + link.values.length) + "::int[]" : "";
+  const pollColumn = poll ? ", poll" : "";
+  const pollValue = poll ? ", $" + (8 + link.values.length + (packed ? 1 : 0)) + "::jsonb" : "";
   if (input.category === "team") checkPublicText(input.title, input.body);
   const client = await db.$client.connect();
   try {
     await client.query("BEGIN");
     await client.query("INSERT INTO public.community_profiles (user_id, alias, rules_version) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET rules_version = EXCLUDED.rules_version, accepted_at = now()", [userId, "Loop-" + randomBytes(6).toString("hex").toUpperCase(), COMMUNITY_RULES_VERSION]);
     const id = randomUUID();
-    await client.query(`INSERT INTO public.community_posts (id, author_id, locale, title, body, evidence_urls, status, category${link.columns}${cardColumn}) VALUES ($1, $2, $3, $4, $5, $6::jsonb, 'published', $7${link.placeholders}${cardValue})`, [id, userId, input.locale, input.title, input.body, JSON.stringify(input.evidenceUrls), input.category ?? "free", ...link.values, ...(packed ? [packed] : [])]);
+    await client.query(`INSERT INTO public.community_posts (id, author_id, locale, title, body, evidence_urls, status, category${link.columns}${cardColumn}${pollColumn}) VALUES ($1, $2, $3, $4, $5, $6::jsonb, 'published', $7${link.placeholders}${cardValue}${pollValue})`, [id, userId, input.locale, input.title, input.body, JSON.stringify(input.evidenceUrls), input.category ?? "free", ...link.values, ...(packed ? [packed] : []), ...(poll ? [JSON.stringify(poll)] : [])]);
     await attachCommunityImages(client, userId, input.imageIds, "post", id);
     await client.query("COMMIT");
     return { id, status: "published" as const };
@@ -174,10 +179,10 @@ export async function withdrawCommunityContent(kind: CommunityKind, id: string, 
 }
 export async function readCommunityQueue(status: "pending" | "published" | "hidden" | "rejected", page: number) {
   const [posts, comments] = await Promise.all([
-    db.$client.query<Row>(`${postSelect()} WHERE p.status = $1 ORDER BY (p.report_flags <> 0) DESC, p.created_at, p.id LIMIT 21 OFFSET $2`, [status, (page - 1) * 20]),
+    db.$client.query<Row>(`SELECT ${postColumns()}${participationEnabled() ? ", p.poll" : ""} ${postFrom} WHERE p.status = $1 ORDER BY (p.report_flags <> 0) DESC, p.created_at, p.id LIMIT 21 OFFSET $2`, [status, (page - 1) * 20]),
     db.$client.query<Row>(`SELECT c.id, c.author_id, c.post_id, c.body, c.kind, c.status, c.created_at, c.review_revision, c.reply_to, c.report_flags, c.moderation_note, c.evidence_urls, a.public_id, ${memberAlias("c.guest_alias")} AS alias, p.locale, p.title, ${imageSelect("comment_id", "c")} AS images, ${imageSelect("post_id", "p")} AS parent_images, p.body AS parent_body, p.evidence_urls AS parent_evidence_urls, p.status AS parent_status FROM public.community_comments c LEFT JOIN public.community_profiles a ON a.user_id = c.author_id JOIN public.community_posts p ON p.id = c.post_id WHERE c.status = $1 ORDER BY (c.report_flags <> 0) DESC, c.created_at, c.id LIMIT 21 OFFSET $2`, [status, (page - 1) * 20]),
   ]);
-  const entry = (row: Row) => ({ ...dto(row), reportFlags: row.report_flags, rawTitle: row.title ?? "", rawBody: row.body, moderationNote: row.moderation_note,
+  const entry = (row: Row) => ({ ...dto(row), reportFlags: row.report_flags, rawTitle: row.title ?? "", rawBody: row.poll ? [row.body, ...row.poll.options.map((o,i) => (i+1) + ". " + o.label)].join("\n") : row.body, moderationNote: row.moderation_note,
     ...(row.parent_status ? { parentBody: row.parent_body, parentEvidenceUrls: row.parent_evidence_urls, parentImages: row.parent_images ?? [], parentStatus: row.parent_status } : {}) });
   return { posts: posts.rows.slice(0, 20).map(entry), comments: comments.rows.slice(0, 20).map(entry), hasMore: posts.rows.length > 20 || comments.rows.length > 20 };
 }

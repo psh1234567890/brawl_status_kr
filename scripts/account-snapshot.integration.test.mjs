@@ -87,6 +87,12 @@ describe("account-only encrypted backup PostgreSQL integration", () => {
         }
         await source.query("INSERT INTO public.community_post_actions(post_id,user_id,action) VALUES ($1,$2,'bookmark'),($1,$3,'recommend')",
           [postId, userId, index ? survivorId : deletedId]);
+        await source.query("UPDATE community_posts SET poll=$1 WHERE id=$2", [{
+          options: [{label:"A"},{label:"B"}], maxChoices: 1, endsAt:"2027-01-03T12:00:00.000Z",
+        },postId]);
+        await source.query("INSERT INTO community_ballots VALUES ($1,$2,2)",[postId,userId]);
+        await source.query("INSERT INTO community_ratings VALUES (1,2,0,201,0,$1,4,1)",[userId]);
+        await source.query("INSERT INTO community_tiers(user_id,season,patch,mode_id,tiers,share_id) VALUES ($1,1,2,0,$2,gen_random_uuid())",[userId,{S:[201],A:[],B:[],C:[],D:[]}]);
         await source.query("INSERT INTO community_blocks(user_id,blocked_id) VALUES ($1,$2)", [userId,index ? survivorId : deletedId]);
         await source.query("INSERT INTO community_notification_reads(user_id,event_id,comment_id) VALUES ($1,$2,$2)", [survivorId,commentId]);
         const imageId = randomUUID();
@@ -131,13 +137,20 @@ describe("account-only encrypted backup PostgreSQL integration", () => {
       expect((await restore.query("SELECT map_id,mode_id,map_topic,brawler_ids,brawler_topic,patch_number,game_card FROM community_posts WHERE author_id=$1",[survivorId])).rows)
         .toEqual([{map_id:101,mode_id:"7",map_topic:"guide",brawler_ids:[201],brawler_topic:"setup",patch_number:2,game_card:[1,0,null]}]);
       expect((await restore.query("SELECT count(*)::int AS n FROM community_post_actions")).rows[0].n).toBe(4);
-      for (const table of ["community_blocks", "community_notification_reads"]) {
+      for (const table of ["community_blocks", "community_notification_reads", "community_ballots", "community_ratings", "community_tiers"]) {
         expect((await restore.query("SELECT * FROM " + table)).rowCount).toBe(2);
       }
+      expect((await restore.query("SELECT * FROM community_tiers WHERE share_id IS NOT NULL")).rowCount).toBe(2);
       const result = await applyDeletionManifest(restore, manifest, secret, new Date(), { revokeRestoredAuthentication: true });
       expect((await restore.query("SELECT user_id,action FROM community_post_actions")).rows).toEqual([{ user_id: survivorId, action: "bookmark" }]);
       expect((await restore.query("SELECT * FROM community_blocks")).rowCount).toBe(0);
       expect((await restore.query("SELECT * FROM community_notification_reads")).rowCount).toBe(1);
+      for (const table of ["community_ballots", "community_ratings", "community_tiers"]) {
+        expect((await restore.query("SELECT user_id FROM " + table)).rows).toEqual([{user_id:survivorId}]);
+      }
+      expect((await restore.query("SELECT poll->>'maxChoices' AS n FROM community_posts WHERE author_id=$1",[survivorId])).rows).toEqual([{n:"1"}]);
+      expect((await restore.query("SELECT share_id, revision, tiers->'S' AS top FROM community_tiers")).rows)
+        .toEqual([{share_id:null, revision:2, top:[201]}]);
       expect(result).toMatchObject({ deletedUsers: 1, revokedSessions: 1, removedVerifications: 1 });
       expect((await restore.query("SELECT id FROM public.auth_users")).rows).toEqual([{ id: survivorId }]);
       expect((await restore.query("SELECT count(*)::int AS count FROM public.competitive_results")).rows[0].count).toBe(1);

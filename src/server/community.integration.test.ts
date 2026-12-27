@@ -12,6 +12,7 @@ vi.mock("./communityImageStore", () => ({
 }));
 import { createCommunityComment, createCommunityPost, listCommunityPosts, moderateCommunityContent, readCommunityPost, readCommunityQueue, withdrawCommunityContent } from "./community";
 import { popularPosts, bookmarkedPosts } from "./community";
+import { vote } from "./communityPoll";
 import { pinPost, readPostActions, setPostAction } from "./communityActions";
 import { cleanupCommunityImages } from "./accountMaintenance";
 import { readCommunityImage, removeCommunityImage, saveCommunityImage } from "./communityImages";
@@ -52,7 +53,18 @@ describe("community PostgreSQL visibility and deletion", () => {
       const input = { gameCard: { kind: "profile", trophies: 0 }, title: "Synthetic match report", body: "A synthetic test context with fuck in the raw submission.", locale: "en" as const, evidenceUrls: [], imageIds: [photo.id] };
       await expect(createCommunityPost(respondent, input)).rejects.toMatchObject({ code: "IMAGE_EXPIRED" });
       expect((await database.pool.query("SELECT count(*)::int AS n FROM public.community_posts")).rows[0].n).toBe(0);
-      const post = await createCommunityPost(owner, input);
+      vi.stubEnv("COMMUNITY_PARTICIPATION_ENABLED","1");
+      const post = await createCommunityPost(owner, { ...input, poll: {
+        options:[{label:"Left"},{label:"Right"}],maxChoices:1,endsAt:new Date(Date.now()+60000).toISOString(),
+      } });
+      await vote(respondent, post.id, [0]);
+      expect((await readCommunityPost(post.id, owner)).poll).toMatchObject({participants:1,counts:[1,0],selected:[]});
+      expect((await readCommunityQueue("published",1)).posts[0].rawBody).toContain("2. Right");
+      vi.stubEnv("COMMUNITY_MEMBERS_ENABLED","1");
+      await database.pool.query("INSERT INTO community_blocks(user_id,blocked_id) VALUES ($1,$2)",[owner,respondent]);
+      await expect(vote(respondent,post.id,[0])).rejects.toMatchObject({status:404});
+      await database.pool.query("DELETE FROM community_blocks WHERE user_id=$1",[owner]);
+      vi.stubEnv("COMMUNITY_MEMBERS_ENABLED","0");
       expect(post.status).toBe("published");
       const snapshot = (await readCommunityPost(post.id)).post;
       expect(snapshot.gameCard).toEqual({ kind: "profile", trophies: 0, capturedAt: snapshot.createdAt });
@@ -77,9 +89,12 @@ describe("community PostgreSQL visibility and deletion", () => {
       expect((await listCommunityPosts("en", 1)).posts).toEqual([]);
       await expect(readCommunityPost(post.id)).rejects.toMatchObject({ status: 404 });
       await expect(readCommunityPost(post.id, respondent)).rejects.toMatchObject({ status: 404 });
+      await expect(vote(respondent,post.id,[0])).rejects.toMatchObject({status:404});
+      expect((await readCommunityPost(post.id, owner)).poll).toBeUndefined();
       expect((await readCommunityPost(post.id, owner)).post).not.toHaveProperty("gameCard");
       expect((await readCommunityPost(post.id, owner)).post).toMatchObject({ status: "pending", isOwner: true });
       await moderateCommunityContent(moderator, "post", post.id, 0, "published", "Synthetic evidence reviewed");
+      expect((await readCommunityPost(post.id, respondent)).poll?.selected).toEqual([0]);
       const published = (await readCommunityPost(post.id)).post;
       expect(published).toMatchObject({ status: "published", isOwner: false, filtered: true });
       expect(published.images).toEqual([photo]);
@@ -202,8 +217,8 @@ describe("community PostgreSQL visibility and deletion", () => {
       expect((await popularPosts("en","month")).posts.map(row => row.id)).toEqual([long.id]);
 
       const rls = await database.pool.query("SELECT relname, relrowsecurity FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relname LIKE 'community_%' AND relkind = 'r'");
-      expect(rls.rows).toHaveLength(9);
-      expect(rls.rows.map(row => row.relname)).toEqual(expect.arrayContaining(["community_blocks","community_notification_reads"]));
+      expect(rls.rows).toHaveLength(12);
+      expect(rls.rows.map(row => row.relname)).toEqual(expect.arrayContaining(["community_blocks","community_notification_reads","community_ballots","community_ratings","community_tiers"]));
       expect(rls.rows.every(row => row.relrowsecurity)).toBe(true);
       await admin.query(`CREATE ROLE "${reader}" NOLOGIN`); roleCreated = true;
       const client = await database.pool.connect();
@@ -211,7 +226,7 @@ describe("community PostgreSQL visibility and deletion", () => {
         await client.query(`GRANT USAGE ON SCHEMA public TO "${reader}"`);
         await client.query(`SET ROLE "${reader}"`);
         await expect(client.query("SELECT * FROM public.community_posts")).rejects.toMatchObject({ code: "42501" });
-        for (const table of ["community_blocks","community_notification_reads"]) {
+        for (const table of ["community_blocks","community_notification_reads","community_ballots","community_ratings","community_tiers"]) {
           await expect(client.query("SELECT * FROM public." + table)).rejects.toMatchObject({code:"42501"});
         }
         await client.query("RESET ROLE");
@@ -225,7 +240,7 @@ describe("community PostgreSQL visibility and deletion", () => {
       expect((await popularPosts("en","month")).posts).toEqual([]);
       expect((await database.pool.query("SELECT actor_id FROM public.community_moderation_log")).rows.every(row => row.actor_id === null)).toBe(true);
       await database.pool.query("DELETE FROM public.auth_users WHERE id = $1", [owner]);
-      for (const table of ["community_posts", "community_comments", "community_moderation_log", "community_post_actions"]) expect((await database.pool.query(`SELECT count(*)::int AS n FROM public.${table}`)).rows[0].n).toBe(0);
+      for (const table of ["community_posts", "community_comments", "community_moderation_log", "community_post_actions", "community_ballots"]) expect((await database.pool.query(`SELECT count(*)::int AS n FROM public.${table}`)).rows[0].n).toBe(0);
       expect((await database.pool.query("SELECT user_id FROM public.community_profiles")).rows).toEqual([{ user_id: respondent }]);
       expect((await database.pool.query("SELECT count(*)::int AS n FROM public.community_images")).rows[0].n).toBe(0);
       const draft = await saveCommunityImage(respondent, { bytes: Buffer.from([1]), width: 10, height: 10 });

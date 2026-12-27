@@ -16,6 +16,7 @@ export const ACCOUNT_SNAPSHOT_TABLES = Object.freeze([
   "competitive_aliases", "competitive_rounds", "competitive_results",
   "community_profiles", "community_posts", "community_comments", "community_moderation_log",
   "community_image_objects", "community_images", "community_post_actions", "community_blocks", "community_notification_reads",
+  "community_ballots", "community_ratings", "community_tiers",
 ]);
 
 export function readAccountSnapshotConfig(env, repoRoot = process.cwd()) {

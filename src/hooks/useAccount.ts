@@ -32,6 +32,7 @@ export type AccountDto = {
 
 export type AccountSnapshot = {
   communityGuestEnabled?: boolean;
+  communityParticipationEnabled?: boolean;
   communityMembersEnabled?: boolean;
   communitySharingEnabled?: boolean;
   communityCatalogEnabled?: boolean;
@@ -197,7 +198,7 @@ export async function refreshAccountStatus(options: { force?: boolean } = {}) {
         headers: { Accept: "application/json" },
       });
       const payload = await response.json().catch(() => null) as
-        | { state?: string; communityMembersEnabled?: boolean; communitySharingEnabled?: boolean; communityCatalogEnabled?: boolean; communityEngagementEnabled?: boolean; communityGuestEnabled?: boolean; syncEnabled?: boolean; account?: AccountDto; signInPolicy?: AccountSnapshot["signInPolicy"]; deletionUserId?: string | null; deletionIntentActive?: boolean; deletionReauthReady?: boolean; error?: string }
+        | { state?: string; communityParticipationEnabled?: boolean; communityMembersEnabled?: boolean; communitySharingEnabled?: boolean; communityCatalogEnabled?: boolean; communityEngagementEnabled?: boolean; communityGuestEnabled?: boolean; syncEnabled?: boolean; account?: AccountDto; signInPolicy?: AccountSnapshot["signInPolicy"]; deletionUserId?: string | null; deletionIntentActive?: boolean; deletionReauthReady?: boolean; error?: string }
         | null;
       if (!response.ok || !payload) throw new Error(payload?.error ?? "ACCOUNT_UNAVAILABLE");
       if (!requestSequence.isCurrent(sequence)) return;
@@ -205,7 +206,7 @@ export async function refreshAccountStatus(options: { force?: boolean } = {}) {
       if (payload.state === "disabled") {
         update({ ...INITIAL, status: "disabled", syncState: "localOnly" });
       } else if (payload.state === "guest") {
-        update({ ...INITIAL, status: "guest", communityMembersEnabled: payload.communityMembersEnabled === true, communitySharingEnabled: payload.communitySharingEnabled === true, communityCatalogEnabled: payload.communityCatalogEnabled === true, communityEngagementEnabled: payload.communityEngagementEnabled === true, communityGuestEnabled: payload.communityGuestEnabled === true, signInPolicy: payload.signInPolicy ?? null, syncState: "localOnly" });
+        update({ ...INITIAL, status: "guest", communityParticipationEnabled: payload.communityParticipationEnabled === true, communityMembersEnabled: payload.communityMembersEnabled === true, communitySharingEnabled: payload.communitySharingEnabled === true, communityCatalogEnabled: payload.communityCatalogEnabled === true, communityEngagementEnabled: payload.communityEngagementEnabled === true, communityGuestEnabled: payload.communityGuestEnabled === true, signInPolicy: payload.signInPolicy ?? null, syncState: "localOnly" });
       } else if (
         payload.state === "deletion-only" &&
         (typeof payload.deletionUserId === "string" || payload.deletionUserId === null) &&
@@ -224,6 +225,7 @@ export async function refreshAccountStatus(options: { force?: boolean } = {}) {
         update({
           status: "account",
           account: payload.account,
+          communityParticipationEnabled: payload.communityParticipationEnabled === true,
           communityMembersEnabled: payload.communityMembersEnabled === true,
           communitySharingEnabled: payload.communitySharingEnabled === true,
           communityCatalogEnabled: payload.communityCatalogEnabled === true,

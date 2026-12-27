@@ -143,6 +143,10 @@ export async function applyDeletionManifest(client, manifest, secret, now = new 
       // state. Restored accounts must authenticate again before reopening.
       revokedSessions = (await client.query("DELETE FROM public.auth_sessions")).rowCount ?? 0;
       removedVerifications = (await client.query("DELETE FROM public.auth_verifications")).rowCount ?? 0;
+      // A previous backup may predate the revocation of a tier link.
+      if ((await client.query("SELECT to_regclass('public.community_tiers') AS t")).rows[0]?.t) {
+        await client.query("UPDATE public.community_tiers SET share_id=NULL, revision=revision+1 WHERE share_id IS NOT NULL");
+      }
     }
     let deletedUsers = 0;
     for (const entry of activeEntries) {

@@ -24,9 +24,9 @@ export async function GET(request: Request) {
 export function POST(request: Request) {
   return communityMutation(request, {
     action: "post",
-    keys: ["title", "body", "evidenceUrls", "imageIds", "locale", "acceptRules", "confirmIntent", "category", "catalog", "gameCard"],
+    keys: ["title", "body", "evidenceUrls", "imageIds", "locale", "acceptRules", "confirmIntent", "category", "catalog", "gameCard", "poll"],
     parse: body => ({ ...validateCommunityPost(body), catalog: parseCatalogLink(body.catalog),
-      category: postCategory(body.category), gameCard: body.gameCard }),
+      category: postCategory(body.category), gameCard: body.gameCard, poll: body.poll }),
     check: checkCommunityImageDrafts,
   }, createCommunityPost);
 }

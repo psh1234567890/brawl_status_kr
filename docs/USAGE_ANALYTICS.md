@@ -1,5 +1,7 @@
 # Private anonymous usage dashboard
 
+[A25](USAGE-A25.md) documents the admin search report, KST windows, exclusions and participation metrics.
+
 ## Scope and units
 
 This opt-in administrator view distinguishes **browser-tab sessions** from real distinct people. A script in the shared Next.js layout sends one `visit_session` event per tab/session using `sessionStorage`. This is an estimate, not authenticated unique users; it can be affected by blocked JS, storage denial, bots or tabs. The event has **no IP address, tag, cookie identifier, fingerprint, account ID, URL or referrer stored** in the analytics table.

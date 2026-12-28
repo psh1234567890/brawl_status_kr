@@ -3,7 +3,7 @@ vi.mock("server-only", () => ({}));
 const { query, getContext } = vi.hoisted(() => ({ query: vi.fn(), getContext: vi.fn() }));
 vi.mock("../db", () => ({ db: { $client: { query } } }));
 vi.mock("@netlify/functions", () => ({ getContext }));
-import { readRecentSearchTags, readSearchCountries7Days, recordSearchTag, searchVisitorCountry } from "./searchTagAnalytics";
+import { recordSuccessfulSearch, searchVisitorCountry } from "./searchTagAnalytics";
 
 describe("automatic privacy-minimal tag analytics", () => {
   beforeEach(() => {
@@ -15,18 +15,25 @@ describe("automatic privacy-minimal tag analytics", () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
-  it("does not record a crawler's tag or country", async () => {
-    await recordSearchTag("#9C82J8YPP",new Request("https://example.com",{headers:{"user-agent":"Googlebot/2.1"}}));
+  it("records one automated request without a tag or country", async () => {
+    await recordSuccessfulSearch("#9C82J8YPP", new Request("https://example.com", { headers: { "user-agent": "Googlebot/2.1" } }));
+    expect(query).toHaveBeenCalledOnce();
+    expect(query.mock.calls[0][1]).toEqual(["automated_usage_request"]);
+    expect(query.mock.calls[0][0]).not.toContain("search_tag");
+  });
+  it("ignores release probes even without an opt-out cookie", async () => {
+    await recordSuccessfulSearch("#9C82J8YPP", new Request("https://example.com", { headers: { "user-agent": "Brawloop-Production-Smoke/1.0" } }));
     expect(query).not.toHaveBeenCalled();
   });
   it("counts a searched tag and country atomically, without visitor identifiers", async () => {
-    await recordSearchTag("#9C82J8YPP", new Request("https://example.com", {
+    await recordSuccessfulSearch("#9C82J8YPP", new Request("https://example.com", {
       headers: { cookie: "brawl_search_detail_consent=0", "x-vercel-forwarded-for": "203.0.113.8", "x-vercel-ip-country": "KR" },
     }));
     expect(query).toHaveBeenCalledOnce();
     expect(query.mock.calls[0][1]).toEqual(["9C82J8YPP", "KR"]);
     const sql = String(query.mock.calls[0][0]);
     expect(sql).toContain("WITH counted AS");
+    expect(sql).toContain("SELECT hour_bucket, 'player_search_success', 1 FROM counted");
     expect(sql).toContain("ON CONFLICT");
     expect(sql).toContain("search_tag_hourly");
     expect(sql).toContain("search_tag_country_hourly");
@@ -53,7 +60,7 @@ describe("automatic privacy-minimal tag analytics", () => {
       headers: { "x-vercel-ip-country": "FR", "x-country": "DE" },
     });
 
-    await recordSearchTag("#9C82J8YPP", request);
+    await recordSuccessfulSearch("#9C82J8YPP", request);
     expect(query.mock.calls[0][1]).toEqual(["9C82J8YPP", "JP"]);
     expect(JSON.stringify(query.mock.calls[0])).not.toContain("203.0.113.8");
 
@@ -66,46 +73,24 @@ describe("automatic privacy-minimal tag analytics", () => {
   });
   it("does not collect on preview, invalid tag or analytics opt-out", async () => {
     process.env.VERCEL_ENV = "preview";
-    await recordSearchTag("9C82J8YPP");
+    await recordSuccessfulSearch("9C82J8YPP");
     process.env.VERCEL_ENV = "production";
-    await recordSearchTag("invalid!!");
-    await recordSearchTag("9C82J8YPP", new Request("https://example.com", { headers: {
+    await recordSuccessfulSearch("invalid!!");
+    await recordSuccessfulSearch("9C82J8YPP", new Request("https://example.com", { headers: {
       cookie: "brawl_analytics_opt_out=1",
     } }));
     vi.stubEnv("BRAWLOOP_NETLIFY_PRODUCTION", "1");
-    await recordSearchTag("9C82J8YPP", new Request("https://example.com", { headers: {
+    await recordSuccessfulSearch("9C82J8YPP", new Request("https://example.com", { headers: {
       cookie: "brawl_analytics_opt_out=1",
     } }));
     expect(query).not.toHaveBeenCalled();
     expect(getContext).not.toHaveBeenCalled();
   });
-  it("admin listing combines tags but does not join accounts or retrieve IPs", async () => {
-    await readRecentSearchTags();
-    const sql = String(query.mock.calls[0][0]);
-    expect(sql).toContain("SUM(search_count)");
-    expect(sql).toContain("MAX(last_searched_at)");
-    expect(sql).toContain("7 days");
-    expect(sql).toContain("LIMIT 200");
-    expect(sql).toContain("JOIN recent");
-    expect(sql).toContain("jsonb_agg");
-    expect(sql).toContain("LEFT JOIN breakdown");
-    expect(sql).not.toMatch(/auth_users|ip_range|email|account_id|requester_ip/i);
-  });
-  it("country totals aggregate all searches without IP, accounts or per-request data", async () => {
-    await readSearchCountries7Days();
-    expect(query).toHaveBeenCalledOnce();
-    const sql = String(query.mock.calls[0][0]);
-    expect(sql).toContain("SUM(search_count)");
-    expect(sql).toContain("search_tag_country_hourly");
-    expect(sql).toContain("GROUP BY country_code");
-    expect(sql).toContain("7 days");
-    expect(sql).not.toMatch(/ip_address|user_agent|request_id|account_id|auth_users/i);
-  });
   it("does not count a blocked request and falls back to ZZ on valid search without country header", async () => {
-    await recordSearchTag("#9C82J8YPP", new Request("https://example.com"));
+    await recordSuccessfulSearch("#9C82J8YPP", new Request("https://example.com"));
     expect(query.mock.calls[0][1]).toEqual(["9C82J8YPP", "ZZ"]);
     query.mockClear();
-    await recordSearchTag("#9C82J8YPP", new Request("https://example.com", {
+    await recordSuccessfulSearch("#9C82J8YPP", new Request("https://example.com", {
       headers: { cookie: "brawl_analytics_opt_out=1", "x-vercel-ip-country": "US" },
     }));
     expect(query).not.toHaveBeenCalled();

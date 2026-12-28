@@ -17,7 +17,7 @@ vi.mock("../../../server/usageAnalytics", () => ({
   recordUsageEvents: mocks.batch,
   classifyPlayerSearchFailure: () => "player_search_error_5xx",
 }));
-vi.mock("../../../server/searchTagAnalytics", () => ({ recordSearchTag: mocks.search }));
+vi.mock("../../../server/searchTagAnalytics", () => ({ recordSuccessfulSearch: mocks.search }));
 vi.mock("../../../server/rateLimit", () => ({ rejectRateLimitedRequest: () => null }));
 vi.mock("../../../server/sharedPublicRateLimit", () => ({ rejectSharedPublicRateLimit: async () => null }));
 vi.mock("../../../server/observability", () => ({ withApiMonitoring: (_: string, handler: unknown) => handler }));
@@ -40,7 +40,8 @@ describe("profile response is independent of analytics", () => {
     expect(mocks.usage).not.toHaveBeenCalled();
     expect(mocks.search).not.toHaveBeenCalled();
     await mocks.callbacks[0]();
-    expect(mocks.usage).toHaveBeenCalledWith("player_search_success", expect.any(Request));
+    expect(mocks.usage).not.toHaveBeenCalled();
+    expect(mocks.search).toHaveBeenCalledOnce();
     expect(mocks.search).toHaveBeenCalledWith("2PYLQ", expect.any(Request));
   });
 

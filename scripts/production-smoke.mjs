@@ -24,7 +24,7 @@ export async function runProductionSmoke({
     try {
       const options = {
         redirect: "manual", signal: AbortSignal.timeout(20_000),
-        headers: { "Accept-Language": "en", "User-Agent": "Brawloop-Production-Smoke/1.0" },
+        headers: { "Accept-Language": "en", "User-Agent": "Brawloop-Production-Smoke/1.0", Cookie: "brawl_analytics_opt_out=1" },
       };
       let response;
       for (const path of Array.isArray(paths) ? paths : [paths]) {

@@ -2,8 +2,8 @@ import { after, NextResponse } from "next/server";
 import { rejectRateLimitedRequest } from "../../../server/rateLimit";
 import { rejectSharedPublicRateLimit } from "../../../server/sharedPublicRateLimit";
 import { withApiMonitoring } from "../../../server/observability";
-import { classifyPlayerSearchFailure, recordUsageEvent, recordUsageEvents } from "../../../server/usageAnalytics";
-import { recordSearchTag } from "../../../server/searchTagAnalytics";
+import { classifyPlayerSearchFailure, recordUsageEvents } from "../../../server/usageAnalytics";
+import { recordSuccessfulSearch } from "../../../server/searchTagAnalytics";
 import { fetchBrawlApiSnapshot, UpstreamApiError } from "../../../server/upstream";
 import type { PlayerData } from "../../../types/brawl";
 import { isValidPlayerTag, normalizePlayerTag } from "../../../utils/playerTag";
@@ -33,10 +33,7 @@ async function getPlayer(request: Request) {
     );
     // Optional analytics run after the response, even when their DB is slow.
     after(async () => {
-      await Promise.all([
-        recordUsageEvent("player_search_success", request),
-        recordSearchTag(cleanTag, request),
-      ]);
+      await recordSuccessfulSearch(cleanTag, request);
     });
     return NextResponse.json({ ...data, dataFreshness: freshness }, {
       headers: { "Cache-Control": "no-store" },

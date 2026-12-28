@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedAccount } from "../../../../server/account";
-import { hasUsageAdminAccess, readUsageHours, readUsageLifetime, summarizeLifetime, summarizeUsage, summarizeEngagement, summarizeProductFunnel } from "../../../../server/usageAnalytics";
-import { readRecentSearchTags, readSearchCountries7Days } from "../../../../server/searchTagAnalytics";
+import { hasUsageAdminAccess, readUsageLifetime, summarizeLifetime, summarizeUsage, summarizeEngagement, summarizeProductFunnel } from "../../../../server/usageAnalytics";
+import { readSearchSnapshot, summarizeSearch } from "../../../../server/searchReport";
 import { readApiPerformanceHours } from "../../../../server/apiPerformance";
 
 export const runtime = "nodejs";
@@ -14,15 +14,18 @@ export async function GET(request: Request) {
     if (!(await hasUsageAdminAccess(account.userId))) {
       return NextResponse.json({ error: "NOT_FOUND" }, { status: 404, headers });
     }
-    const [rows, lifetimeRows, recentSearchTags, searchCountries7Days, apiPerformance24h, apiPerformance7d] = await Promise.all([
-      readUsageHours(), readUsageLifetime(), readRecentSearchTags(), readSearchCountries7Days(),
-      readApiPerformanceHours(24), readApiPerformanceHours(168),
+    const now = new Date();
+    const [snapshot, lifetimeRows, apiPerformance24h, apiPerformance7d] = await Promise.all([
+      readSearchSnapshot(now), readUsageLifetime(), readApiPerformanceHours(24), readApiPerformanceHours(168),
     ]);
+    const { hours, recentSearchTags, searchCountries7Days } = snapshot;
+    const usage = summarizeUsage(hours, now);
     return NextResponse.json({
-      ...summarizeUsage(rows),
+      ...usage,
       ...summarizeLifetime(lifetimeRows),
-      engagement: summarizeEngagement(rows, lifetimeRows),
-      productFunnel: summarizeProductFunnel(rows, lifetimeRows),
+      engagement: summarizeEngagement(hours, lifetimeRows, now),
+      productFunnel: summarizeProductFunnel(hours, lifetimeRows, now),
+      searchReport: summarizeSearch(snapshot, usage),
       recentSearchTags,
       searchCountries7Days,
       apiPerformance24h,

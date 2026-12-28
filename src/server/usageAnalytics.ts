@@ -36,12 +36,17 @@ export function isUsageKind(value: unknown): value is UsageKind {
   return typeof value === "string" && (usageKinds as readonly string[]).includes(value);
 }
 
+// Self-declared deployment probes are excluded from analytics only. This is not an auth signal.
+export function skipUsage(request?: Request) {
+  return !isProductionDeployment() || !!(request && (isUsageOptedOut(request) ||
+    /^Brawloop-Production-Smoke\//i.test(request.headers.get("user-agent") ?? "")));
+}
+
 // The DB contains only counters; never pass tags, IPs, cookies, user IDs or
 // arbitrary client strings to the INSERT. Analytics must not break game search.
 export async function recordUsageEvent(kind: UsageKind, request?: Request): Promise<void> {
   // Preview deployments and browser E2E must not inflate production usage counts.
-  if (!isProductionDeployment()) return;
-  if (request && isUsageOptedOut(request)) return;
+  if (skipUsage(request)) return;
   if (isAutomatedAgent(request?.headers.get("user-agent"))) kind = "automated_usage_request";
   try {
     await db.$client.query(
@@ -63,7 +68,7 @@ export async function recordUsageEvent(kind: UsageKind, request?: Request): Prom
  * name validated by the caller; lifetime totals remain maintained by the trigger.
  */
 export async function recordUsageEvents(kinds: UsageKind[], request?: Request): Promise<void> {
-  if (!isProductionDeployment() || (request && isUsageOptedOut(request))) return;
+  if (skipUsage(request)) return;
   // Count one accepted request, not the number of events in its batch.
   if (isAutomatedAgent(request?.headers.get("user-agent"))) kinds = ["automated_usage_request"];
   try {
@@ -84,17 +89,6 @@ export type UsageHourRow = {
   kind: UsageKind;
   count: string;
 };
-export async function readUsageHours(): Promise<UsageHourRow[]> {
-  const result = await db.$client.query<UsageHourRow>(
-    `SELECT to_char(hour_bucket AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD HH24:00') AS hour,
-       event_kind AS kind, event_count::text AS count
-     FROM analytics_private.usage_hourly
-     WHERE hour_bucket >= now() - interval '32 days'
-     ORDER BY hour_bucket DESC, event_kind ASC`,
-  );
-  return result.rows;
-}
-
 export type UsageLifetimeRow = {
   kind: UsageKind;
   count: string;

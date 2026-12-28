@@ -22,6 +22,17 @@ function fixtureFetch({ brokenMeta = false, commit = sha } = {}) {
 }
 
 describe("production smoke", () => {
+  it("opts out of counters even when checking an older deployment", async () => {
+    const run = fixtureFetch();
+    const probes = [];
+    await runProductionSmoke({ fetchImpl: (url, options) => {
+      if (url.pathname === "/api/player") probes.push(options.headers);
+      return run(url);
+    } });
+    expect(probes).toEqual([expect.objectContaining({
+      "User-Agent": "Brawloop-Production-Smoke/1.0", Cookie: "brawl_analytics_opt_out=1",
+    })]);
+  });
   it("checks real response contracts and the intended deployment without logging player identifiers", async () => {
     const report = await runProductionSmoke({ expectedSha: sha, fetchImpl: fixtureFetch() });
     expect(report.ok).toBe(true);

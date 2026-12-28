@@ -26,6 +26,17 @@ describe("anonymous usage analytics", () => {
     }
   });
 
+  it("excludes deployment checks from failures, successes and automation totals", async () => {
+    const request = new Request("https://example.com", { headers: { "user-agent": "Brawloop-Production-Smoke/1.0" } });
+    vi.stubEnv("VERCEL_ENV", "production");
+    query.mockClear();
+    try {
+      await recordUsageEvents(["player_search_error", "player_search_error_5xx"], request);
+      await recordUsageEvent("player_search_success", request);
+      expect(query).not.toHaveBeenCalled();
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it("separates automated requests once per batch and never counts them as activity", async () => {
     const request = new Request("https://example.com",{headers:{"user-agent":"meta-externalagent/1.1"}});
     vi.stubEnv("VERCEL_ENV","production");

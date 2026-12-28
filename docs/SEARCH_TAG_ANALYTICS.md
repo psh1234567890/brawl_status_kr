@@ -1,5 +1,7 @@
 # Automatic public game-tag search aggregates
 
+See [A25](USAGE-A25.md) for per-period rankings, missing-data handling and the dashboard contract.
+
 ## Scope and privacy
 On successfully loading a player profile (`GET /api/player`) the production
 server **automatically** increments a private hourly counter for the normalized
@@ -19,12 +21,12 @@ request row is written by this feature. Country + tag combinations can still
 be sensitive for rare searches; don't expose the owner dashboard publicly.
 The host's geolocation can reflect a VPN exit location.
 
-The general tag counter and new country counter increment in **one atomic SQL
-statement**, so total counts do not increase twice. The owner report fetches
-the newest 200 tags before aggregating their country counts. Country counts
+The success, tag and country counters increment in **one atomic SQL statement**.
+The owner report limits recent per-tag country details to the newest 200 tags.
+Ranking and overall country counts cover all eligible tags. Country counts
 start at migration/deployment time: legacy searches cannot be geo-backfilled,
 so the dashboard shows `이전 기록·미분류` for any remaining historic searches.
-No new consent switch: the existing analytics opt-out prevents both writes.
+The existing analytics opt-out prevents all three writes. Identified crawlers and deployment checks do not populate the tag counters.
 **Do not add requester IPs, accounts, sessions, cookies, User-Agent, referrers,
 or device identifiers**. The request is consulted for the existing
 `brawl_analytics_opt_out` cookie and, on Vercel, the host's country code. Existing production rate
@@ -32,7 +34,7 @@ limiting and authentication continue to operate independently: this change
 does not promise that the infrastructure never temporarily processes IPs.
 
 Administrators see up to 200 latest searched tags with aggregate search counts
-from approximately the last 7 days (hour buckets) and their last searched time,
+from seven KST calendar days including today and their last searched time,
 and country-by-country counts, but not the person who made the searches.
 A search does not establish ownership
 of the searched game tag. The owner-only endpoint continues to require a

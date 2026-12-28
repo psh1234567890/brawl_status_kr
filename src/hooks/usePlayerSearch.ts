@@ -181,6 +181,12 @@ export function usePlayerSearch(locale: Locale = "ko") {
       (reason: unknown) => ({ status: "rejected" as const, reason }),
     ), [copy, locale]);
 
+  // Only an unresolved save for this hook and tag may be shared. A new profile
+  // lookup still counts, and a completed save never masks the next battle.
+  const pendingBattle = useRef<{
+    tag: string; controller: AbortController; result: ReturnType<typeof requestBattles>;
+  } | null>(null);
+
   const loadSummary = useCallback((safeTag: string, signal: AbortSignal, isCurrent: () => boolean) => {
     void fetchJson<PlayerSearchSummary>(
       `/api/player/summary?tag=${safeTag}`,
@@ -251,10 +257,12 @@ export function usePlayerSearch(locale: Locale = "ko") {
         return;
       }
 
-      activeRequest.current?.abort();
+      const pending = pendingBattle.current;
+      const shared = pending?.tag === targetTag && !pending.controller.signal.aborted ? pending : null;
+      if (!shared) activeRequest.current?.abort();
       skinRequest.current?.abort();
       skinRequestSequence.current += 1;
-      const controller = new AbortController();
+      const controller = shared?.controller ?? new AbortController();
       activeRequest.current = controller;
       const sequence = requestSequence.current + 1;
       requestSequence.current = sequence;
@@ -276,7 +284,14 @@ export function usePlayerSearch(locale: Locale = "ko") {
       setSkinInventoryError("");
 
       // Start both calls together, but do not block profile rendering on battle persistence.
-      const battleResult = requestBattles(safeTag, controller.signal);
+      const battleResult = shared?.result ?? requestBattles(safeTag, controller.signal);
+      if (!shared) {
+        pendingBattle.current = { tag: targetTag, controller, result: battleResult };
+        // requestBattles settles both success and failure as a result object.
+        void battleResult.then(() => {
+          if (pendingBattle.current?.result === battleResult) pendingBattle.current = null;
+        });
+      }
 
       try {
         const profile = await fetchJson<PlayerData>(

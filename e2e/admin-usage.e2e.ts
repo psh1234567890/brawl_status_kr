@@ -32,18 +32,18 @@ test("private usage dashboard shows success rate and anonymized country breakdow
   }));
   await page.setViewportSize({ width: 375, height: 740 });
   await page.goto("/admin/usage");
-  await expect(page.getByRole("heading", { name: /플레이어 검색 성공률/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "플레이어 검색 요약" })).toBeVisible();
   await expect(page.getByText("80.0%", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "최근 7일 검색 방문 국가" })).toBeVisible();
   await expect(page.getByText("75.0%", { exact: false })).toBeVisible();
 
-  const tagRows = page.getByRole("region", { name: "최근 검색된 플레이어 태그 목록" }).locator("tbody tr");
+  const tagRows = page.getByRole("region", { name: "최근 검색된 플레이어 태그 목록" }).getByRole("listitem");
   await expect(tagRows).toHaveCount(2);
   await page.getByRole("searchbox", { name: "태그 검색" }).fill("Y2PP");
   await expect(tagRows).toHaveCount(1);
   await expect(tagRows.first()).toContainText("#Y2PP8V");
   await page.getByRole("searchbox", { name: "태그 검색" }).clear();
-  await page.getByRole("combobox", { name: "정렬" }).selectOption("popular");
+  await page.getByRole("combobox", { name: "정렬" }).selectOption("count");
   await expect(tagRows.first()).toContainText("#Y2PP8V");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

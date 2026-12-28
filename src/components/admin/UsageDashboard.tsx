@@ -2,7 +2,9 @@
 
 import Link from "../AppLink";
 import { useEffect, useState } from "react";
-import { browserReturnShare, countryShare, searchSuccessRate } from "../../utils/adminUsageMetrics";
+import AdminSearchPanel from "./AdminSearchPanel";
+import type { SearchReport } from "../../types/adminSearch";
+import { browserReturnShare, countryShare } from "../../utils/adminUsageMetrics";
 import type { EngagementCounts } from "../../utils/usageEvents";
 import { BROWSER_ACTIVITY_KEY } from "../../utils/usageEvents";
 import { PRODUCT_SESSION_KEY, type ProductSummary } from "../../utils/productFunnel";
@@ -19,6 +21,7 @@ type SearchTagSummary = {
   countries?: Array<{ countryCode: string; searchCount: string }>;
 };
 type Summary = {
+  searchReport?: SearchReport;
   automatedToday?: number;
   automatedLast7Days?: number;
   automatedAllTime?: number;
@@ -83,12 +86,6 @@ const periods: Array<{ key: Period; label: string }> = [
   { key: "week", label: "최근 7일" },
   { key: "all", label: "전체 누적" },
 ];
-const failureKinds = [
-  { key: "player_search_error_404", label: "플레이어 없음 (404)" },
-  { key: "player_search_error_429", label: "외부 API 요청 제한 (429)" },
-  { key: "player_search_error_5xx", label: "서버·외부 API 오류 (5xx)" },
-  { key: "player_search_error_other", label: "기타 응답 오류" },
-] as const;
 const monitoredRoutes: Record<string, string> = {
   "api.player": "플레이어 프로필",
   "api.player.matches.read": "전투 기록 조회",
@@ -103,8 +100,6 @@ export default function UsageDashboard() {
   const [data, setData] = useState<Summary | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "denied" | "error">("loading");
   const [period, setPeriod] = useState<Period>("today");
-  const [tagFilter, setTagFilter] = useState("");
-  const [tagSort, setTagSort] = useState<"recent" | "popular">("recent");
   const [performancePeriod, setPerformancePeriod] = useState<"24h" | "7d">("24h");
   const [optOut, setOptOut] = useState(() =>
     typeof document !== "undefined" && document.cookie.includes("brawl_analytics_opt_out=1")
@@ -170,17 +165,9 @@ export default function UsageDashboard() {
       : period === "week" ? data.failureReasonsLast7Days
         : data.failureReasonsAllTime
   ) ?? {} : {};
-  const failedSearches = Math.max(0, (counts?.searches ?? 0) - (counts?.successfulSearches ?? 0));
-  const successRate = counts ? searchSuccessRate(counts) : null;
   const countryRows = data?.searchCountries7Days ?? [];
   const countryTotal = countryRows.reduce((sum, row) => sum + Number(row.searchCount), 0);
-  const visibleTags = (data?.recentSearchTags ?? [])
-    .filter((row) => row.playerTag.toUpperCase().includes(tagFilter.trim().replace(/^#/, "").toUpperCase()))
-    .sort((a, b) => tagSort === "popular"
-      ? Number(b.searchCount) - Number(a.searchCount) || a.playerTag.localeCompare(b.playerTag)
-      : new Date(b.lastSearchedAt).getTime() - new Date(a.lastSearchedAt).getTime());
-  const classifiedFailures = failureKinds.reduce((total, reason) => total + (failureCounts[reason.key] ?? 0), 0);
-  const unknownFailures = Math.max(0, failedSearches - classifiedFailures);
+  const automation = period === "today" ? data?.automatedToday : period === "week" ? data?.automatedLast7Days : data?.automatedAllTime;
   const periodLabel = periods.find(item => item.key === period)?.label ?? "오늘";
   const engagement = data?.engagement;
   const engagementCounts = period === "today" ? engagement?.today : period === "week" ? engagement?.last7Days : engagement?.allTime;
@@ -214,6 +201,10 @@ export default function UsageDashboard() {
         {data && status === "ready" ? (
           <>
             <p className="text-xs text-slate-500">한국 시간 기준 · 갱신: {new Date(data.sampledAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}</p>
+            <AdminSearchPanel period={period} onPeriodChange={setPeriod} searchReport={data.searchReport}
+              legacyCounts={counts} trackingStartedAt={data.trackingStartedAt} failureReasons={failureCounts}
+              automatedRequests={data.automationFirstSeen ? automation ?? null : null}
+              recentSearchTags={data.recentSearchTags ?? []} />
             <section className="rounded-xl border bg-white p-5 shadow-sm" aria-labelledby="api-performance-title">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -279,52 +270,9 @@ export default function UsageDashboard() {
                 </div>
               )}
             </section>
-            <div className="rounded-xl border bg-white p-4 shadow-sm">
-              <h2 className="text-base font-black text-slate-900">집계 기간</h2>
-              <div role="group" aria-label="집계 기간 선택" className="mt-3 flex flex-wrap gap-2">
-                {periods.map(item => (
-                  <button
-                    key={item.key}
-                    type="button"
-                    aria-pressed={period === item.key}
-                    onClick={() => setPeriod(item.key)}
-                    className={`rounded-lg border px-4 py-2 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
-                      period === item.key
-                        ? "border-blue-700 bg-blue-700 text-white"
-                        : "border-slate-200 bg-white text-slate-700 hover:bg-blue-50"
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-              <p className="mt-3 text-xs leading-5 text-slate-600">
-                {period === "today"
-                  ? "오늘 00:00부터 현재까지 · 한국 시간 기준"
-                  : period === "week"
-                    ? "오늘을 포함한 최근 7개 날짜 · 한국 시간 기준"
-                    : `통계 수집 시작 이후 누적 · ${
-                        data.trackingStartedAt
-                          ? new Date(data.trackingStartedAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })
-                          : "아직 수집된 기록 없음"
-                      }부터 · 이전 Vercel 로그는 포함되지 않음`}
-              </p>
-            </div>
-            <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-blue-200 bg-blue-50 p-5">
-              <div>
-                <h2 className="text-sm font-black text-blue-950">{periodLabel} 플레이어 검색 성공률</h2>
-                <p className="mt-1 text-xs leading-5 text-blue-700">성공 검색 ÷ 전체 검색 요청. 검색 요청이 없으면 비율을 표시하지 않음</p>
-              </div>
-              <div className="text-right">
-                <p className="text-3xl font-black tabular-nums text-blue-900">{successRate === null ? "—" : `${successRate.toFixed(1)}%`}</p>
-                <p className="text-xs font-semibold text-blue-700">{n(counts?.successfulSearches ?? 0)} / {n(counts?.searches ?? 0)}건</p>
-              </div>
-            </section>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2">
               {[
                 [`${periodLabel} 방문 세션`, counts?.visits ?? 0],
-                [`${periodLabel} 플레이어 검색`, counts?.searches ?? 0],
-                [`${periodLabel} 검색 성공`, counts?.successfulSearches ?? 0],
                 [`${periodLabel} 미니게임 종료`, counts?.gameEnds ?? 0],
               ].map(([label, value]) => (
                 <article key={String(label)} className="rounded-xl border bg-white p-5 shadow-sm">
@@ -334,18 +282,14 @@ export default function UsageDashboard() {
               ))}
             </div>
             <section aria-labelledby="automation-title" className="rounded-xl border bg-white p-5 shadow-sm">
-              <h2 id="automation-title" className="text-lg font-black">{periodLabel} 자동화 요청과 참여 세션</h2>
+              <h2 id="automation-title" className="text-lg font-black">{periodLabel} 참여 세션</h2>
               <dl className="mt-3 grid grid-cols-2 gap-3">
-                <div><dt>식별된 봇 요청</dt>
-                  <dd className="text-xl font-bold">{data.automationFirstSeen
-                    ? n((period === "today" ? data.automatedToday : period === "week" ? data.automatedLast7Days : data.automatedAllTime) ?? 0) + "건"
-                    : "수집 대기"}</dd></div>
                 <div><dt>주요 기능을 쓴 세션</dt>
                   <dd className="text-xl font-bold">{data.productFunnel?.trackingStartedAt
                     ? n((period === "today" ? data.productFunnel.today : period === "week" ? data.productFunnel.last7Days : data.productFunnel.allTime).active)
                     : "—"}</dd></div>
               </dl>
-              <p className="mt-3 text-xs leading-5 text-slate-600">검색·이용 통계 API에 도달해 봇으로 식별된 요청만 따로 셉니다. 일반 페이지 크롤링과 브라우저에서 걸러진 요청은 포함되지 않아요. 참여 세션은 검색 성공·추천 확인·비교·게임 등 행동 기준이며 한 사람이 여러 번 집계되거나 미식별 봇이 포함될 수 있어요. 두 수치는 단위가 달라 봇 비율을 계산할 수 없습니다.</p>
+              <p className="mt-3 text-xs leading-5 text-slate-600">검색 성공·추천 확인·비교·게임 등 주요 기능을 쓴 세션입니다. 한 사람이 여러 번 집계되거나 미식별 자동화가 포함될 수 있어요.</p>
               {data.automationFirstSeen && <p className="mt-2 text-xs">첫 자동화 감지 {new Date(data.automationFirstSeen).toLocaleString("ko-KR", {timeZone:"Asia/Seoul"})} · 이전 통계는 재분류하지 않습니다.</p>}
             </section>
             {data.productFunnel ? <ProductFunnelPanel summary={data.productFunnel} period={period} label={periodLabel} /> : null}
@@ -367,22 +311,6 @@ export default function UsageDashboard() {
               <p className="mt-1 text-xs leading-5 text-slate-500">이전 페이지 조회와 30분 이상 간격이 있으면 새 브라우저 세션으로, 그 간격이 7일 이내이면 재방문으로 집계합니다. 브라우저에 마지막 조회 시각만 보관하며 서버에 식별자를 보내지 않습니다. 저장소 차단·초기화·여러 기기 및 탭에 영향을 받는 근삿값으로 순 방문자 수나 코호트 재방문율이 아닙니다. PV는 경로 이동·새로고침 기준이며 검색어·태그·URL은 저장하지 않습니다. 기능 수치는 실행 횟수이며 사용자 전환율이 아닙니다.</p>
             </section> : null}
             <MonthlyFinancePanel />
-            <section className="rounded-xl border bg-white p-5 shadow-sm">
-              <h2 className="text-lg font-black">{periodLabel} 플레이어 검색 실패 원인</h2>
-              <p className="mt-1 text-sm text-slate-600">조회에 실패한 검색 {n(failedSearches)}회 · 오류 유형은 집계 기능 도입 이후부터 구분됩니다.</p>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {failureKinds.map(reason => (
-                  <div key={reason.key} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-3 text-sm">
-                    <span>{reason.label}</span>
-                    <strong>{n(failureCounts[reason.key] ?? 0)}회</strong>
-                  </div>
-                ))}
-                <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-100 px-3 py-3 text-sm">
-                  <span>이전 기록·미분류 오류</span>
-                  <strong>{n(unknownFailures)}회</strong>
-                </div>
-              </div>
-            </section>
             <section className="rounded-xl border bg-white p-5 shadow-sm">
               <h2 className="text-lg font-black">최근 7일 방문 세션 추이</h2>
               <p className="mt-1 text-sm text-slate-600">합계 {n(data.last7Days.visits)}회 방문 세션 · {n(data.last7Days.searches)}회 검색 · {n(data.last7Days.gameEnds)}회 게임 종료</p>
@@ -459,82 +387,6 @@ export default function UsageDashboard() {
                 </div>
               </section>
             </div>
-            <section className="rounded-xl border bg-white p-5 shadow-sm">
-              <h2 className="text-lg font-black">최근 검색된 플레이어 태그</h2>
-              <p className="mt-1 text-sm text-slate-600">최근 7일(시간 단위) · 최근 검색 순 최대 200개 태그 · 방문자의 접속 국가 추정치(플레이어 계정 국가 아님) · 검색자 IP·사이트 계정 정보는 검색 통계에 저장하지 않음 · 기존 기록의 국가는 알 수 없음</p>
-              <div className="mt-4 flex flex-wrap items-end gap-3">
-                <label className="min-w-48 flex-1 text-xs font-bold text-slate-600">
-                  태그 검색
-                  <input
-                    type="search"
-                    value={tagFilter}
-                    onChange={(event) => setTagFilter(event.target.value)}
-                    placeholder="플레이어 태그 입력"
-                    className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                  />
-                </label>
-                <label className="text-xs font-bold text-slate-600">
-                  정렬
-                  <select
-                    value={tagSort}
-                    onChange={(event) => setTagSort(event.target.value as "recent" | "popular")}
-                    className="mt-1 block min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
-                  >
-                    <option value="recent">마지막 검색 순</option>
-                    <option value="popular">검색 횟수 순</option>
-                  </select>
-                </label>
-                <span className="pb-3 text-xs text-slate-500">{n(visibleTags.length)}개 표시</span>
-              </div>
-              <div
-                role="region"
-                aria-label="최근 검색된 플레이어 태그 목록"
-                tabIndex={0}
-                className="mt-4 h-72 overflow-auto overscroll-contain rounded-lg border border-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:h-80"
-              >
-                <table className="w-full min-w-[660px] border-collapse text-left text-xs sm:text-sm">
-                  <thead className="sticky top-0 z-10 bg-slate-50">
-                    <tr className="border-b bg-slate-50 text-slate-700">
-                      <th className="px-3 py-2">검색된 플레이어 태그</th>
-                      <th className="px-3 py-2">마지막 검색 (한국 시간)</th>
-                      <th className="px-3 py-2">최근 검색 횟수</th>
-                      <th className="px-3 py-2">검색 방문자 접속 국가별 횟수</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleTags.map((item) => {
-                      const countries = item.countries ?? [];
-                      const unclassified = Math.max(0,
-                        Number(item.searchCount) - countries.reduce((sum, entry) => sum + Number(entry.searchCount), 0));
-                      return <tr className="border-b" key={item.playerTag}>
-                        <td className="px-3 py-2 font-bold">#{item.playerTag}</td>
-                        <td className="px-3 py-2 whitespace-nowrap">{new Date(item.lastSearchedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}</td>
-                        <td className="px-3 py-2">{n(Number(item.searchCount))}회</td>
-                        <td className="px-3 py-2">
-                          <div className="flex flex-wrap gap-1.5">
-                            {countries.map(entry => {
-                              const country = visitorCountryLabel(entry.countryCode);
-                              return <span key={entry.countryCode} title={entry.countryCode} className="inline-flex whitespace-nowrap rounded-md bg-blue-50 px-2 py-1 font-semibold text-blue-900">
-                                {country.emoji} {country.label} {n(Number(entry.searchCount))}회
-                              </span>;
-                            })}
-                            {unclassified > 0 ? <span className="inline-flex whitespace-nowrap rounded-md bg-slate-100 px-2 py-1 font-semibold text-slate-600">
-                              이전 기록·미분류 {n(unclassified)}회
-                            </span> : null}
-                          </div>
-                        </td>
-                      </tr>;
-                    })}
-                  </tbody>
-                </table>
-                {(data.recentSearchTags ?? []).length === 0 ? (
-                  <p className="px-3 py-4 text-sm text-slate-500">아직 새 방식으로 기록된 검색 태그가 없습니다. 배포 이후의 성공 검색부터 집계합니다.</p>
-                ) : null}
-                {(data.recentSearchTags ?? []).length > 0 && visibleTags.length === 0 ? (
-                  <p className="px-3 py-4 text-sm text-slate-500">검색 조건에 맞는 태그가 없습니다.</p>
-                ) : null}
-              </div>
-            </section>
             <p className="text-xs leading-6 text-slate-500">방문 횟수는 순 방문자 수가 아닌 브라우저 탭 세션 추정치입니다. 전체 누적은 추적 기능 도입 시점부터의 익명 합계이며, 시간별 상세 기록은 90일 후 정리됩니다. 과거 Vercel 로그는 복원하지 않습니다. 자동화 요청, 광고 차단, 저장소 접근 제한, 통신 실패 등에 따라 실제 이용자와 차이가 날 수 있습니다. 운영자 통계는 공유하지 마세요.</p>
           </>
         ) : null}

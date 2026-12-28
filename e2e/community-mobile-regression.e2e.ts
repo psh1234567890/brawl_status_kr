@@ -263,7 +263,7 @@ test("K11 admin statistics and 200 percent root text resize stay in view", async
     await setTheme(page, mode);
     const response = await page.goto("/admin/usage", { waitUntil: "domcontentloaded" });
     expect(response?.status()).toBe(200);
-    const metric = page.getByRole("region", { name: "오늘 자동화 요청과 참여 세션" });
+    const metric = page.getByRole("region", { name: "자동화·조회 패턴" });
     await expect(metric.getByText("17건", { exact: true })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
     await fit(page, "admin " + mode);

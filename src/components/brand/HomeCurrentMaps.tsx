@@ -15,6 +15,41 @@ import styles from "./HomeCurrentMaps.module.css";
 
 const MODE_DISPLAY_KEYS: Record<string, string> = { brawlArena: "arena", knockout5V5: "knockout5v5" };
 
+// The same public rotation appears both above and below player results.
+type Snapshot = { data: EventRotationResponse; refreshAt: number; reuseUntil: number };
+let cached: Snapshot | undefined;
+let pending: Promise<Snapshot> | undefined;
+
+async function readRotation(): Promise<Snapshot> {
+  if (cached && Date.now() < cached.reuseUntil) return cached;
+  if (pending) return pending;
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 12_000);
+  pending = fetch("/api/events", { signal: controller.signal }).then(async response => {
+    if (!response.ok) throw new Error("rotation unavailable");
+    const data: EventRotationResponse = await response.json();
+    const fetched = Date.parse(data.fetchedAt);
+    if (!Array.isArray(data.active) || !Array.isArray(data.upcoming) || !Number.isFinite(fetched)) {
+      throw new Error("invalid rotation");
+    }
+    const now = Date.now();
+    let refreshAt = now + 60_000;
+    let reuseUntil = Math.min(now + 30_000, fetched + 300_000);
+    for (const event of [...data.active, ...data.upcoming]) {
+      const end = Date.parse(event.endTime);
+      if (end > now) refreshAt = Math.min(refreshAt, end);
+      const start = Date.parse(event.startTime);
+      if (start > now) reuseUntil = Math.min(reuseUntil, start);
+    }
+    cached = { data, refreshAt, reuseUntil: Math.min(refreshAt, reuseUntil) };
+    return cached;
+  }).finally(() => {
+    window.clearTimeout(timeout);
+    pending = undefined;
+  });
+  return pending;
+}
+
 export default function HomeCurrentMaps({ locale, catalog, expanded = false }: { locale: Locale; catalog: CatalogNames; expanded?: boolean }) {
   const copy = eventRotationMessages[locale];
   const rotationId = useId();
@@ -30,38 +65,24 @@ export default function HomeCurrentMaps({ locale, catalog, expanded = false }: {
 
   useEffect(() => {
     let snapshot: EventRotationResponse | null = null;
-    let controller: AbortController | null = null;
+    let loading = false;
     let disposed = false;
     let failed = false;
     let timer: number | undefined;
     let refreshAt = 0;
 
     async function refresh() {
-      const active = new AbortController();
-      controller = active;
-      const timeout = window.setTimeout(() => active.abort(), 12_000);
+      loading = true;
       try {
-        const response = await fetch("/api/events", { signal: active.signal });
-        if (!response.ok) throw new Error("rotation unavailable");
-        const payload: EventRotationResponse = await response.json();
-        if (!Array.isArray(payload.active) || !Array.isArray(payload.upcoming) || !Number.isFinite(Date.parse(payload.fetchedAt))) {
-          throw new Error("invalid rotation");
-        }
-        snapshot = payload;
+        const current = await readRotation();
+        snapshot = current.data;
+        refreshAt = current.refreshAt;
         failed = false;
       } catch {
         failed = true;
+        refreshAt = Date.now() + 60_000;
       } finally {
-        window.clearTimeout(timeout);
-        controller = null;
-        const current = Date.now();
-        refreshAt = current + 60_000;
-        if (!failed && snapshot) {
-          for (const item of [...snapshot.active, ...snapshot.upcoming]) {
-            const end = Date.parse(item.endTime);
-            if (end > current) refreshAt = Math.min(refreshAt, end);
-          }
-        }
+        loading = false;
         if (!disposed) tick();
       }
     }
@@ -72,9 +93,9 @@ export default function HomeCurrentMaps({ locale, catalog, expanded = false }: {
       const current = Date.now();
       const stale = snapshot && current - Date.parse(snapshot.fetchedAt) > 300_000;
       setRotation({ data: snapshot, now: current, failed: failed && (!snapshot || !!stale) });
-      if (!controller && current >= refreshAt) void refresh();
+      if (!loading && current >= refreshAt) void refresh();
       const update = snapshot ? nextRotationTick(snapshot, current) : Infinity;
-      const due = Math.min(controller ? Infinity : refreshAt, update);
+      const due = Math.min(loading ? Infinity : refreshAt, update);
       if (Number.isFinite(due)) timer = window.setTimeout(tick, Math.max(1, due - current));
     }
 
@@ -82,7 +103,6 @@ export default function HomeCurrentMaps({ locale, catalog, expanded = false }: {
     document.addEventListener("visibilitychange", tick);
     return () => {
       disposed = true;
-      controller?.abort();
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", tick);
     };

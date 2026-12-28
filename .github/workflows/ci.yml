@@ -242,7 +242,9 @@ jobs:
           MINIGAMES_E2E_FIXTURES: "1"
       - run: npx playwright install --with-deps chromium
       - name: Auth API and selected account writes under restricted writer
-        run: npx playwright test e2e/auth.e2e.ts e2e/account.e2e.ts --grep "Google OAuth|existing session|deletion reauthentication|profile writes normalize|Mini Game cloud PB writes"
+        run: |
+          npx playwright test e2e/auth.e2e.ts e2e/account.e2e.ts --grep "Google OAuth|existing session|deletion reauthentication|profile writes normalize|Mini Game cloud PB writes"
+          COMMUNITY_RELEASE_DRILL=1 COMMUNITY_GUEST_WRITES=1 npx playwright test e2e/community-release.e2e.ts --workers=1 --retries=0
         env:
           CI: "1"
           MINIGAMES_E2E_FIXTURES: "1"

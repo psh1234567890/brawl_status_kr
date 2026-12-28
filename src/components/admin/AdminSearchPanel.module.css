@@ -1,0 +1,126 @@
+.panel, .card, .columns {
+  display: grid;
+  min-inline-size: 0;
+  gap: 12px;
+  align-content: start;
+}
+
+.panel {
+  color: var(--theme-text, #232238);
+  overflow-wrap: anywhere;
+}
+
+.card {
+  padding: clamp(12px, 3vw, 20px);
+  border: 1px solid var(--theme-divider, #ded9e9);
+  border-radius: 12px;
+  background: var(--theme-surface, #fff);
+}
+
+.panel :is(h2, p, dl, dd, ul, ol) { margin: 0; }
+.panel h2 { font-size: 1.1rem; font-weight: 750; }
+.note, .lastSearch, .peak { color: var(--theme-muted-text, #605873); font-size: .82rem; line-height: 1.5; }
+.notice, .empty {
+  padding: 9px 11px;
+  border-radius: 7px;
+  font-size: .875rem;
+  line-height: 1.5;
+  background: var(--theme-subtle-surface, #f7f4ff);
+}
+.notice { color: var(--theme-warning-text, #713e10); background: var(--theme-warning-surface, #fff0d8); }
+
+.periods { display: flex; flex-wrap: wrap; gap: 6px; }
+.periods button, .filters :is(input, select) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  border: 1px solid var(--theme-control-border, #80748f);
+  border-radius: 7px;
+  padding: 6px 9px;
+  background: var(--theme-surface, #fff);
+  color: inherit;
+  font: inherit;
+}
+.periods button { font-size: .875rem; font-weight: 700; }
+.periods button[aria-pressed="true"] {
+  background: var(--theme-accent-fill, #5842ce);
+  border-color: var(--theme-accent-fill, #5842ce);
+  color: var(--theme-accent-text, #fff);
+}
+.panel :is(button, input, select, summary, .scroll):focus-visible {
+  outline: 2px solid var(--theme-accent, #5842ce);
+  outline-offset: 2px;
+}
+
+.metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.metric {
+  min-inline-size: 0;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--theme-subtle-surface, #f7f4ff);
+}
+.metric dt { color: var(--theme-muted-text, #605873); font-size: .83rem; line-height: 1.4; }
+.metric dd {
+  margin-block-start: 3px;
+  font-size: clamp(1rem, 4vw, 1.35rem);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 8px; align-items: end; }
+.filters label { min-inline-size: 0; display: grid; gap: 4px; font-size: .825rem; font-weight: 700; }
+.filters :is(input, select) { inline-size: 100%; font-size: 1rem; }
+.details summary { display: list-item; min-block-size: 44px; align-content: center; font-size: .875rem; font-weight: 700; cursor: pointer; }
+.details[open] > :not(summary) { margin-block-start: 6px; }
+
+.scroll {
+  min-inline-size: 0;
+  max-block-size: 19rem;
+  overflow: auto;
+  overscroll-behavior-inline: contain;
+  border: 1px solid var(--theme-divider, #ded9e9);
+  border-radius: 8px;
+}
+
+.rows { min-inline-size: 0; padding: 0; list-style: none; }
+.rankRow, .recentRow {
+  display: grid;
+  gap: 3px 8px;
+  min-inline-size: 0;
+  padding: 9px 8px;
+  align-items: baseline;
+}
+.rankRow { grid-template-columns: auto minmax(0, 1fr) minmax(0, auto); }
+.recentRow { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
+.rows li + li { border-block-start: 1px solid var(--theme-divider, #ded9e9); }
+.peak { grid-column: 2 / -1; }
+.lastSearch, .countries { grid-column: 1 / -1; }
+.ordinal, .countries span {
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: var(--theme-badge-surface, #eee8ff);
+  color: var(--theme-badge-text, #443772);
+  font-size: .75rem;
+}
+.tag { min-inline-size: 0; font-size: .92rem; font-weight: 750; }
+.total { min-inline-size: 0; text-align: end; font-variant-numeric: tabular-nums; }
+.countries { display: flex; flex-wrap: wrap; gap: 4px; }
+.countries span { max-inline-size: 100%; }
+
+.hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (min-width: 720px) {
+  .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@media (forced-colors: active) {
+  .panel :is(button, input, select, summary, .scroll):focus-visible { outline-color: Highlight; }
+  .periods button[aria-pressed="true"] { border-color: Highlight; }
+}

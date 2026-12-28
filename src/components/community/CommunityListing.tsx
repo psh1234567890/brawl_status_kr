@@ -166,7 +166,7 @@ function ListingSearch({ locale, field, query, sort, rankingEnabled, onSearch, o
     setDraft(query);
   }
   const input = useEarlyInput(draft, setDraft);
-  return <form className={styles.search} onSubmit={event => {
+  return <form className={styles.search} autoComplete="off" onSubmit={event => {
     event.preventDefault();
     onSearch((input.current?.value ?? draft).trim());
   }}>
@@ -185,7 +185,7 @@ function ListingSearch({ locale, field, query, sort, rankingEnabled, onSearch, o
       </select>
     </label>
     <div className={styles.searchInput}>
-      <input ref={input} type="search" maxLength={80} aria-label={search} value={draft}
+      <input ref={input} type="search" autoComplete="off" maxLength={80} aria-label={search} value={draft}
         onChange={event => setDraft(event.target.value)} />
       <button type="submit">{search}</button>
     </div>

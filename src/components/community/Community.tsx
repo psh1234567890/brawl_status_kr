@@ -3,8 +3,10 @@
 import dynamic from "next/dynamic";
 import Link from "../AppLink";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState, type ReactNode, type FormEvent } from "react";
-import { getAccountSnapshot, useAccount } from "../../hooks/useAccount";
+import { useEffect, useId, useRef, useState, type ReactNode, type FormEvent } from "react";
+import CommunityFormActions from "./CommunityFormActions";
+import { boardReturn, forgetBoard, rememberBoard } from "./boardReturn";
+import { getAccountScope, getAccountSnapshot, useAccount } from "../../hooks/useAccount";
 import { localizedHref, numberLocales, type Locale } from "../../i18n/config";
 import { formatItems } from "../../i18n/formatters";
 import { getCommunityGuestMessages } from "../../i18n/communityGuestMessages";
@@ -114,25 +116,20 @@ function errorMessage(error: unknown, locale: Locale) {
 export function CommunityBoard({ locale }: { locale: Locale }) {
   const account = useAccount();
   const userId = account.status === "account" ? account.account?.id : undefined;
-  return <Board participation={!!account.communityParticipationEnabled && (account.status === "guest" || account.status === "account")} key={locale} locale={locale} userId={userId} members={!!account.communityMembersEnabled}
+  return <Board participation={!!account.communityParticipationEnabled && (account.status === "guest" || account.status === "account")} key={JSON.stringify([locale,userId])} locale={locale} userId={userId} members={!!account.communityMembersEnabled}
     growth={account.communityGrowthEnabled === true && !account.deletionIntentActive}
     ranking={!!account.communityEngagementEnabled && (account.status === "guest" || account.status === "account")}
     canBookmark={!!account.account?.onboardingComplete} />;
 }
 
 function Board({ locale, userId, ranking, canBookmark, members, participation, growth }: { growth: boolean; participation: boolean; members:boolean; locale: Locale; userId?: string; ranking: boolean; canBookmark: boolean }) {
-  const [filters, setFilters] = useState<CommunityListingFilters>({
+  const [back] = useState(() => boardReturn(locale, getAccountScope(), ranking, canBookmark));
+  const [filters, setFilters] = useState<CommunityListingFilters>(back?.filters ?? {
     category: "all", sort: "latest", field: "title", query: "", mine: false, page: 1,
   });
-  // Member feeds respect per-account blocks. Clear private search
-  // state before rendering another account or sending a public request.
-  const [owner, setOwner] = useState(userId);
-  const [scopeVersion, advance] = useState(0);
-  if (owner !== userId) {
-    setOwner(userId);
-    advance(scopeVersion+1);
-    if (filters.mine || filters.bookmarks) setFilters({ category: "all", sort: "latest", field: "title", query: "", mine: false, page: 1 });
-  }
+  // Board remounts when the account changes. Never reuse another account's draft search.
+  const scopeVersion = getAccountScope();
+  const restored = useRef(false);
   if ((!ranking && (filters.category === "popular" || filters.sort === "recommended")) || (filters.bookmarks && (!canBookmark || !ranking))) {
     setFilters({ category: "all", sort: "latest", field: "title", query: "", mine: false, page: 1 });
   }
@@ -141,8 +138,25 @@ function Board({ locale, userId, ranking, canBookmark, members, participation, g
   if (userId && filters.mine) params.set("mine", "1");
   const result = useCommunityRead<{ posts: CommunityListingPost[]; hasMore: boolean }>(
     (filters.bookmarks ? "/api/community/bookmarks?" : "/api/community/posts?") + params,
-    (members || filters.mine || filters.bookmarks) && userId ? userId : "public");
-  return <section className={styles.content}>
+    userId ?? "public");
+  useEffect(() => { forgetBoard(); }, []);
+  useEffect(() => {
+    if (restored.current || !back || back.filters !== filters || !result.data || back.scope !== scopeVersion) return;
+    const frame = requestAnimationFrame(() => {
+      restored.current = true;
+      window.scrollTo({ top: back.y, behavior: "instant" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [back, filters, result.data, scopeVersion]);
+  return <section className={styles.content} onClickCapture={event => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    const link = event.target instanceof Element ? event.target.closest("a") : null;
+    if (!link || link.origin !== window.location.origin || link.target === "_blank") return;
+    const prefix = localizedHref(locale, "/community") + "/";
+    if (link.pathname.startsWith(prefix) && isCommunityId(link.pathname.slice(prefix.length))) {
+      rememberBoard(locale, scopeVersion, filters);
+    }
+  }}>
     {(members || growth) && canBookmark && userId && <MemberPanel key={JSON.stringify([userId, members, growth])}
       members={members} growth={growth} scopeVersion={scopeVersion} userId={userId} locale={locale} refresh={result.refresh} />}
     {participation && <ParticipationPanel key={userId ?? "guest"} locale={locale} userId={userId} scopeVersion={scopeVersion} canWrite={canBookmark} />}
@@ -248,8 +262,8 @@ export function CommunityForm({ locale, userId, postId, replyTo, onSubmitted, ca
     <p className={styles.agreement}>{copy.agreement}</p>
     <CommunityRules locale={locale} />
     {error && <p id={`${formId}-error`} role="alert" className={styles.error}>{error}</p>}
-    <div className={styles.formActions}>{!postId && !catalog && !gameCard && <Link href={localizedHref(locale, "/community")} className={styles.secondary}>{copy.back}</Link>}
-      <button className={styles.primary} type="submit" disabled={busy || uploading}>{uploading ? getCommunityImageMessages(locale).uploading : busy ? copy.loading : postId ? copy.submitComment : copy.submitPost}</button></div>
+    <CommunityFormActions className={styles.formActions}>{!postId && !catalog && !gameCard && <Link href={localizedHref(locale, "/community")} className={styles.secondary}>{copy.back}</Link>}
+      <button className={styles.primary} type="submit" disabled={busy || uploading}>{uploading ? getCommunityImageMessages(locale).uploading : busy ? copy.loading : postId ? copy.submitComment : copy.submitPost}</button></CommunityFormActions>
   </form>;
 }
 function WithdrawButton({ entry, kind, userId, locale, onDone }: { entry: CommunityEntry; kind: "post" | "comment"; userId: string; locale: Locale; onDone: () => void }) {

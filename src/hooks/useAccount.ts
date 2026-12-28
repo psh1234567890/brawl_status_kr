@@ -90,7 +90,11 @@ function emit() {
   for (const listener of listeners) listener();
 }
 
+let accountScope = 0;
+export function getAccountScope() { return accountScope; }
+
 function update(next: AccountSnapshot) {
+  if (snapshot.status !== next.status || snapshot.account?.id !== next.account?.id) accountScope++;
   snapshot = next;
   emit();
 }

@@ -83,6 +83,7 @@ function ReportDialog({ locale, id, kind, onReport }: {
   locale: Locale; id: string; kind: CommunityKind; onReport: ReportCallback;
 }) {
   const titleId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const inFlight = useRef(false);
@@ -99,6 +100,7 @@ function ReportDialog({ locale, id, kind, onReport }: {
   function open() {
     form.current?.reset();
     setError(null);
+    trigger.current?.focus();
     dialog.current?.showModal();
   }
 
@@ -129,7 +131,7 @@ function ReportDialog({ locale, id, kind, onReport }: {
 
   return (
     <>
-      <button type="button" onClick={open} aria-haspopup="dialog" disabled={received}>{copy.report}</button>
+      <button ref={trigger} type="button" onClick={open} aria-haspopup="dialog" disabled={received}>{copy.report}</button>
       {received && <p role="status" ref={confirmation} tabIndex={-1}>{copy.received}</p>}
       <dialog ref={dialog} className={styles.dialog} aria-labelledby={titleId}
         onCancel={event => { if (inFlight.current) event.preventDefault(); }}>

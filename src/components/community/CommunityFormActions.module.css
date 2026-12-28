@@ -1,0 +1,19 @@
+.slot { min-width: 0; }
+
+@media (max-width: 760px) {
+  .slot[data-keyboard="open"] { min-block-size: var(--form-action-height); }
+  .slot[data-keyboard="open"] > .bar {
+    position: fixed;
+    z-index: 24;
+    inset-inline: 0;
+    bottom: var(--form-action-bottom);
+    padding: 6px max(12px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    border-block-start: 1px solid var(--theme-divider, #ded9e9);
+    background: var(--theme-surface, #fff);
+  }
+  .slot[data-keyboard="open"] > .bar :is(button, a) {
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+}

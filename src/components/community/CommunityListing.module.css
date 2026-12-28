@@ -1,5 +1,5 @@
 .listing { min-width: 0; display: grid; gap: 14px; color: var(--theme-text, #232238); }
-.toolbar, .filters, .controls, .search { display: flex; min-width: 0; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+.toolbar, .filters { display: flex; min-width: 0; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
 .toolbar { justify-content: space-between; }
 .filters { flex: 1 1 540px; }
 .listing :is(button, select, input, .write) { min-height: 44px; min-width: 0; border: 1px solid var(--theme-control-border, #80748f); border-radius: 8px; padding: 5px 10px; background: var(--theme-surface, white); color: inherit; font: inherit; transition: border-color var(--theme-color-duration, 0s); }
@@ -8,10 +8,11 @@
 .filters button[aria-pressed="true"], .listing .write { color: var(--theme-accent-text, white); background: var(--theme-accent-fill, #5842ce); border-color: var(--theme-accent, #5842ce); }
 .listing button:disabled { color: var(--theme-muted-text, #736a86); background: var(--theme-disabled-surface, #f4f1f8); cursor: default; }
 .listing .write { display: inline-flex; align-items: center; text-decoration: none; }
-.search { flex: 1 1 420px; }
-.search input { flex: 1 1 120px; width: auto; }
-.field, .sort { display: grid; gap: 2px; font-size: 0.8rem; font-weight: 700; }
-.sort { margin-inline-start: auto; }
+.search { display: grid; grid-template-columns: minmax(0, auto) minmax(0, auto) minmax(0, 1fr); align-items: end; gap: 8px; min-width: 0; }
+.searchInput { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: 8px; min-width: 0; }
+.searchInput button { overflow-wrap: anywhere; }
+.field { display: grid; gap: 2px; font-size: 0.8rem; font-weight: 700; min-width: 0; }
+.field select { width: 100%; }
 .posts { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--theme-divider, #ded9e9); }
 .post { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; align-items: center; padding: 14px 6px; border-bottom: 1px solid var(--theme-divider, #ded9e9); }
 .postBody { min-width: 0; display: grid; gap: 5px; }
@@ -31,9 +32,8 @@
 .dialogHeader h2 { margin: 0; font-size: 1rem; }
 .fullImage { display: block; width: auto; max-width: 100%; height: auto; max-height: 72vh; margin-inline: auto; object-fit: contain; }
 @media (max-width: 520px) {
-  .search { flex-basis: 100%; }
-  .search .field { width: 100%; }
-  .sort { margin-inline-start: 0; }
+  .search { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .searchInput { grid-column: 1 / -1; }
   .post { padding-inline: 2px; }
 }
 

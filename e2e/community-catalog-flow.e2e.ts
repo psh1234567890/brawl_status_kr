@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Pool } from "pg";
+import { getCommunityMessages } from "../src/i18n/communityMessages";
 import { verifyLifecycle } from "./fixtures/communityLifecycle";
 import { test, expect } from "./fixtures/auth";
 
@@ -18,10 +19,51 @@ test("catalog links stay closed until enabled", async ({ request }) => {
   }
 });
 
+const guestWrites = process.env.COMMUNITY_GUEST_WRITES === "1";
+
+test("members can link a map and brawler while visitors have read-only access", async ({
+  page, browser, baseURL, syntheticAccount,
+}) => {
+  test.skip(!enabled || guestWrites);
+  expect(syntheticAccount.userId).toBeTruthy();
+  const routes = Object.keys(JSON.parse(readFileSync(".next/prerender-manifest.json", "utf8")).routes);
+  const map = routes.find(path => /^\/en\/maps\/\d+$/.test(path))!;
+  const brawler = routes.find(path => /^\/en\/brawlers\/\d+$/.test(path))!;
+  const visitor = await browser.newPage({baseURL, viewport:{width:360,height:800}});
+  const title = "Member guide " + randomUUID().slice(0,8);
+  try {
+    for (const view of [visitor,page]) {
+      await view.goto(map);
+      await view.getByRole("tab",{name:"Guides",exact:true}).click();
+      await view.getByRole("button",{name:"Write the first post"}).click();
+      if (view === visitor) {
+        await expect(visitor.getByText(getCommunityMessages("en").loginNotice,{exact:true})).toBeVisible();
+        await expect(visitor.locator("input[name=title]")).toHaveCount(0);
+      }
+    }
+    const id = brawler.split("/").pop()!;
+    await page.locator("select").filter({has:page.locator('option[value="'+id+'"]')}).selectOption(id);
+    const form = page.locator("form").filter({has:page.locator("input[name=title]")});
+    await form.locator("input[name=title]").fill(title);
+    await form.locator("textarea[name=body]").fill("Try the left lane.");
+    const result = page.waitForResponse(r => r.url().endsWith("/api/community/posts") && r.request().method() === "POST");
+    await form.locator("button[type=submit]").click();
+    const created = await result;
+    expect(created.status()).toBe(201);
+    const href = "/en/community/" + (await created.json()).id;
+    await expect(page.getByRole("link",{name:title})).toHaveAttribute("href",href);
+    await visitor.goto(brawler);
+    await visitor.getByRole("tab",{name:"Discussion"}).click();
+    await expect(visitor.getByRole("link",{name:title})).toHaveAttribute("href",href);
+  } finally {
+    await visitor.close();
+  }
+});
+
 test("one post across map, brawler and board, inline member comment and moderation", async ({
   browser, context, page, baseURL, syntheticAccount,
 }) => {
-  test.skip(!enabled);
+  test.skip(!enabled || !guestWrites);
   test.setTimeout(75000);
   const routes = JSON.parse(readFileSync(".next/prerender-manifest.json", "utf8")).routes;
   const mapPath = Object.keys(routes).find(path => /^\/en\/maps\/\d+$/.test(path))!;

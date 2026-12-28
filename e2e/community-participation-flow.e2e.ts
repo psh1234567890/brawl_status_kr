@@ -29,6 +29,9 @@ test("publish and vote on the real post page, then read back the server count", 
 test("board lazily loads separate samples, saves, handles stale tiers and revokes a shared URL", async ({page, context, syntheticAccount, baseURL}) => {
   const id = syntheticAccount.userId;
   const db = new Pool({connectionString:url,max:1});
+  // All-mode stats aggregate every matching row, including leftovers from a prior run.
+  const fixtureMode = "gemGrab-" + id;
+  let seeded = false;
   const requests: string[] = [];
   page.on("request", req => { if (/community\/(ratings|tiers|participation|growth)/.test(req.url())) requests.push(req.url()); });
   await page.setViewportSize({width: 360, height: 820});
@@ -44,7 +47,8 @@ test("board lazily loads separate samples, saves, handles stale tiers and revoke
     await db.query(`CREATE SCHEMA IF NOT EXISTS analytics_private;
       CREATE TABLE IF NOT EXISTS analytics_private.meta_brawler_quality_snapshot
       (mode text, brawler_id integer, wins integer, plays integer, refreshed_at timestamptz)`);
-    await db.query("INSERT INTO analytics_private.meta_brawler_quality_snapshot VALUES ('gemGrab',$1,15,25,now())",[brawler.id]);
+    await db.query("INSERT INTO analytics_private.meta_brawler_quality_snapshot VALUES ($2,$1,15,25,now())",[brawler.id,fixtureMode]);
+    seeded = true;
     await page.goto("/en/community");
     const button = page.getByRole("button",{name:"Community ratings",exact:true});
     await expect(button).toBeVisible();
@@ -53,7 +57,7 @@ test("board lazily loads separate samples, saves, handles stale tiers and revoke
     const rating = page.getByRole("region",{name:"Community ratings",exact:true}).first();
     await expect(rating.getByText("Sample size 25")).toBeVisible();
     await expect(rating.getByText("Tier S", {exact:true})).toBeVisible();
-    await db.query("UPDATE analytics_private.meta_brawler_quality_snapshot SET refreshed_at=now() - interval '2 hours' WHERE brawler_id=$1 AND mode='gemGrab'",[brawler.id]);
+    await db.query("UPDATE analytics_private.meta_brawler_quality_snapshot SET refreshed_at=now() - interval '2 hours' WHERE brawler_id=$1 AND mode=$2",[brawler.id,fixtureMode]);
     const stale = await context.request.get("/api/community/ratings?modeId=0&statsLocale=en");
     expect(await stale.json()).toMatchObject({stats:[]});
     await rating.getByRole("radio",{name:"4",exact:true}).check();
@@ -95,5 +99,9 @@ test("board lazily loads separate samples, saves, handles stale tiers and revoke
     await gone;
     await expect(published.getByText(brawler.name,{exact:true})).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  } finally { await db.end(); }
+  } finally {
+    try {
+      if (seeded) await db.query("DELETE FROM analytics_private.meta_brawler_quality_snapshot WHERE mode=$1",[fixtureMode]);
+    } finally { await db.end(); }
+  }
 });

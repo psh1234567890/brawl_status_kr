@@ -31,7 +31,7 @@ test("only completed members can publish projections, and withdrawal revokes the
     expect((await visitor.request.post(posts,{headers,data})).status()).toBe(401);
     expect((await visitor.request.post("/api/community/guest",{headers,data:{
       kind:"post",title:"Guest",body:"Test",locale:"en",acceptRules:true,password:randomUUID(),gameCard,
-    }})).status()).toBe(400);
+    }})).status()).toBe(process.env.COMMUNITY_GUEST_WRITES === "1" ? 400 : 404);
     expect((await post({expectedUserId:randomUUID()})).status()).toBe(403);
     expect((await api.post(posts,{headers:{ Origin:"https://other.invalid" },data})).status()).toBe(403);
     for (const extra of [{tag:"private"},{players:[{}]},{capturedAt:"2026-01-01"},{url:"https://other.invalid"}]) {

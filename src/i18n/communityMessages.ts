@@ -4,6 +4,19 @@ import { communityBoardMessages } from "./communityBoardMessages";
 
 const keys = ["nav", "title", "description", "all", "mine", "write", "empty", "titleLabel", "bodyLabel", "evidenceLabel", "evidenceHint", "submitPost", "submitComment", "comments", "opinion", "correction", "acceptRules", "confirmIntent", "rulesTitle", "rulesBody", "publicNotice", "reviewNotice", "loginNotice", "login", "onboarding", "withdraw", "loading", "unavailable", "error", "more", "previous", "next", "back", "filtered", "postSent", "commentSent", "pending", "published", "rejected", "hidden", "withdrawn"] as const;
 type Copy = Record<(typeof keys)[number] | "commentLabel" | "postingLimit" | "privacy" | "agreement" | "attachments" | "author" | "date" | "photoInfo", string>;
+const guestPrivacy: Record<Locale, string> = {
+  ko: "비회원 작성 기능을 이용하면 별명과 글이 공개돼요. 수정·철회 확인용 비밀번호 해시, 같은 글에서 작성자를 구분하는 세션 쿠키, 도배 방지용 접속 주소 기반 해시를 사용해요. 철회하면 공개만 중단되고 원문과 해시는 남아요. 삭제 요청은 글 주소만 보내고 비밀번호는 보내지 마세요.",
+  en: "Guest names and posts are public. We use a password hash for edits and withdrawals, a session cookie to distinguish authors within a thread and an IP-based hash to limit spam. Withdrawal hides the post but retains its text and hash. For deletion, send the post URL only. Never send the password.",
+  ja: "ゲスト名と投稿は公開されます。編集・取り下げの確認にパスワードのハッシュ、スレッド内の識別にセッションCookie、連投防止にIPアドレス由来のハッシュを使います。取り下げ後も本文とハッシュは残ります。削除依頼には投稿URLだけを送り、パスワードは送らないでください。",
+  "pt-br": "Nome e texto de visitante são públicos. Usamos um hash da senha para editar ou retirar, um cookie de sessão para distinguir autores na conversa e um hash do IP contra spam. Retirar oculta o texto, mas preserva o conteúdo e o hash. Para excluir, envie só o link da publicação. Nunca envie a senha.",
+  es: "El alias y el texto de invitados son públicos. Usamos un hash de la contraseña para editar o retirar, una cookie de sesión para distinguir autores en el hilo y un hash de la IP contra el spam. Al retirar, se conservan el texto oculto y el hash. Para eliminar, envía solo la URL. Nunca envíes la contraseña.",
+  tr: "Misafir adı ve yazısı herkese açıktır. Düzenleme ve geri çekme için parola özeti, konu içinde yazarları ayırmak için oturum çerezi ve spam önleme için IP özeti kullanılır. Geri çekilen metin gizlenir, içerik ve özet saklanır. Silme talebi için yalnızca bağlantıyı gönderin. Parolanızı göndermeyin.",
+  de: "Gastname und Beitrag sind öffentlich. Wir verwenden einen Passwort-Hash für Änderungen und Rücknahmen, ein Sitzungscookie zur Unterscheidung im Thread und einen IP-Hash gegen Spam. Nach der Rücknahme bleiben Text und Hash gespeichert. Bitte sende zur Löschung nur den Beitragslink und niemals das Passwort.",
+  fr: "Le nom et le texte des invités sont publics. Nous utilisons une empreinte du mot de passe pour modifier ou retirer le message, un cookie de session pour distinguer les auteurs dans le fil et une empreinte de l’IP contre le spam. Le retrait masque le texte mais conserve le contenu et l’empreinte. Pour la suppression, envoyez uniquement le lien, jamais le mot de passe.",
+  it: "Nome e testo degli ospiti sono pubblici. Usiamo un hash della password per modifiche e ritiri, un cookie di sessione per distinguere gli autori nella discussione e un hash dell’IP contro lo spam. Il ritiro nasconde il testo ma conserva contenuto e hash. Per l’eliminazione invia solo il link, mai la password.",
+  ru: "Имя и текст гостя общедоступны. Для изменения и отзыва нужен хеш пароля, для различения авторов в теме — сеансовый cookie, а для защиты от спама — хеш IP. После отзыва текст скрыт, но он и хеш сохраняются. Для удаления отправьте только ссылку на запись. Не отправляйте пароль.",
+};
+
 const extra: Record<Locale, [string, string]> = {
   ko: ["글·댓글 작성 횟수 제한이 없어요.","커뮤니티 별명, 원문, 증거 링크와 검토 기록을 저장해요. 게시 취소는 비공개 전환이며 운영자는 계속 볼 수 있어요. 계정을 삭제하면 작성한 글·댓글도 삭제돼요. 암호화 백업은 기존 보관 정책에 따라 만료되며, 복원 시 삭제 기록을 다시 적용해요."],
   en: ["No posting or commenting quotas.","We store your community alias, original submissions, evidence links and review records. Withdrawal hides content from the public; moderators can still access it. Account deletion removes your posts and comments. Encrypted backups expire under the existing retention policy, with deletions reapplied after restoration."],
@@ -31,6 +44,6 @@ const messages: Record<Locale, readonly string[]> = {
 };
 export function getCommunityMessages(locale: Locale): Copy {
   const photos = getCommunityImageMessages(locale);
-  return { ...Object.fromEntries(keys.map((key, index) => [key, messages[locale][index]])), ...communityBoardMessages[locale], evidenceHint: photos.links, commentLabel: commentLabels[locale], postingLimit: extra[locale][0], privacy: extra[locale][1] + " " + photos.privacy } as Copy;
+  return { ...Object.fromEntries(keys.map((key, index) => [key, messages[locale][index]])), ...communityBoardMessages[locale], evidenceHint: photos.links, commentLabel: commentLabels[locale], postingLimit: extra[locale][0], privacy: extra[locale][1] + " " + photos.privacy + " " + guestPrivacy[locale] } as Copy;
 }
 export function communityMessagesComplete() { return Object.values(messages).every(values => values.length === keys.length && values.every(Boolean)); }

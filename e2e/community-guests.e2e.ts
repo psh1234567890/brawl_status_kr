@@ -11,7 +11,10 @@ if (connectionString) {
 
 test("guest endpoint defaults to closed", async ({ request }) => {
   test.skip(process.env.COMMUNITY_GUEST_WRITES === "1");
-  for (const path of ["guest","report"]) expect((await request.post("/api/community/" + path, { data: {} })).status()).toBe(404);
+  expect((await request.post("/api/community/guest",{data:{}})).status()).toBe(404);
+  if (process.env.COMMUNITY_REPORTS_ENABLED !== "1") {
+    expect((await request.post("/api/community/report",{data:{}})).status()).toBe(404);
+  }
 });
 
 test("guest permissions, thread aliases, reports, member boundaries and withdrawal", async ({ browser, context, syntheticAccount }, info) => {
@@ -23,14 +26,15 @@ test("guest permissions, thread aliases, reports, member boundaries and withdraw
   const headers = { Origin: origin };
   const path = "/api/community/guest";
   const password = randomUUID();
-  const tag = randomUUID().slice(0, 8);
+  // Keep random test labels below the eight-digit contact filter.
+  const tag = randomUUID().slice(0, 6);
   const post = { password, kind: "post", alias: "ㅇㅇ", locale: "ko", category: "question",
     title: "질문 " + tag, body: "조합 " + tag, acceptRules: true };
   const send = (data: object, method = "POST") => guest.request.fetch(path, { method, headers, data });
   const read = (id: string) => guest.request.get("/api/community/posts/" + id);
   const create = async (data: typeof post) => {
     const response = await send(data);
-    expect(response.status()).toBe(201);
+    expect(response.status(), response.ok() ? "" : (await response.json()).error).toBe(201);
     expect(response.headers()["cache-control"]).toContain("no-store");
     const { id } = await response.json();
     ids.push(id);

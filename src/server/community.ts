@@ -83,7 +83,7 @@ export async function listCommunityPosts(locale: Locale, page: number, ownerId?:
   filters = listingFilters(new URLSearchParams()), summary = false, bookmarkUser?: string, viewer = bookmarkUser) {
   const args: (string | number)[] = [locale];
   const where = ["p.locale = $1", ownerId ? "p.author_id = $" + args.push(ownerId) : "p.status = 'published'"];
-  if (viewer && process.env.COMMUNITY_MEMBERS_ENABLED === "1") where.push("true" + visibleAuthor("$" + args.push(viewer), "p.author_id"));
+  if (viewer) where.push("true" + visibleAuthor("$" + args.push(viewer), "p.author_id"));
   const popular = filters.category === "popular";
   if (!popular && filters.category !== "all") where.push("p.category = $" + args.push(filters.category));
   if (filters.query) {
@@ -148,7 +148,7 @@ export async function createCommunityPost(userId: string, input: ReturnType<type
   finally { client.release(); }
 }
 export async function lockCommentParent(client: PoolClient, postId: string, replyTo?: string, viewer?: string) {
-  const check = viewer && process.env.COMMUNITY_MEMBERS_ENABLED === "1";
+  const check = !!viewer;
   const parent = await client.query(`SELECT category FROM public.community_posts p WHERE id = $1 AND status = 'published'${check ? visibleAuthor("$2","p.author_id",true) : ""} FOR SHARE`, check ? [postId,viewer] : [postId]);
   if (!parent.rowCount) throw new CommunityError(404, "NOT_FOUND");
   if (replyTo) {

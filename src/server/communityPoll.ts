@@ -83,7 +83,7 @@ export async function vote(userId: string, postId: string, selected: unknown) {
       SELECT p.poll FROM public.community_posts p
       WHERE p.id=$1 AND p.status='published' AND p.poll IS NOT NULL
       ${visibleAuthor("$2", "p.author_id", true)} FOR SHARE OF p`,
-      process.env.COMMUNITY_MEMBERS_ENABLED === "1" ? [postId, userId] : [postId]);
+      [postId, userId]);
     if (!rows.length) throw new CommunityError(404, "NOT_FOUND");
     const { poll } = rows[0];
     const mask = ballot(selected, poll);

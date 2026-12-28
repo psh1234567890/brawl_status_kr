@@ -1,4 +1,5 @@
 import "server-only";
+import { getSessionCookie } from "better-auth/cookies";
 import { AccountError, assertAllowedKeys, getAuthenticatedAccount, readBoundedJson, requireExpectedUser, requireOnboardedAccount } from "./account";
 import { accountJson, enforceAccountRateLimit } from "./accountHttp";
 import { rejectCrossSiteMutation } from "./requestGuard";
@@ -13,10 +14,14 @@ export function communityError(error: unknown) {
   return communityJson({ error: "COMMUNITY_UNAVAILABLE" }, 503);
 }
 export async function optionalCommunityUser(request: Request) {
-  try { return (await getAuthenticatedAccount(request)).userId; } catch { return undefined; }
+  try { return (await getAuthenticatedAccount(request)).userId; }
+  catch (error) {
+    if (error instanceof AccountError && ["LOGIN_REQUIRED", "PILOT_ACCESS_REQUIRED", "ACCOUNTS_DISABLED"].includes(error.code)) return;
+    throw error;
+  }
 }
 export function communityViewer(request: Request) {
-  if (process.env.COMMUNITY_MEMBERS_ENABLED === "1" && request.headers.has("cookie")) return optionalCommunityUser(request);
+  if (getSessionCookie(request)) return optionalCommunityUser(request);
 }
 export async function requireCommunityAdmin(request: Request) {
   try {

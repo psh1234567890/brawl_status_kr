@@ -22,7 +22,8 @@ const groups = [["Engagement", "Catalog"], ["Members", "Sharing"], ["Participati
 async function withStage(stage: number, admin: string, run: (features: string[]) => Promise<void>) {
   const features = groups.slice(0, stage).flat();
   const env = { ...process.env, BETTER_AUTH_URL: origin, USAGE_ADMIN_USER_IDS: admin,
-    COMMUNITY_PUBLIC_INDEXING: "0", COMMUNITY_GUEST_WRITES: "0" } as NodeJS.ProcessEnv;
+    COMMUNITY_PUBLIC_INDEXING: "0", COMMUNITY_GUEST_WRITES: "0",
+    COMMUNITY_REPORTS_ENABLED: "0", COMMUNITY_GUEST_WITHDRAWALS: "0" } as NodeJS.ProcessEnv;
   for (const key of groups.flat()) env["COMMUNITY_" + key.toUpperCase() + "_ENABLED"] = features.includes(key) ? "1" : "0";
   const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "localhost", "-p", "31423"],
     { env, windowsHide: true, stdio: ["ignore", "pipe", "inherit"] });
@@ -171,8 +172,15 @@ test("staged release, reverse rollback and reactivation keep the same data", asy
           const cardView = await api("posts/"+card,200,true);
           expect("gameCard" in cardView.post).toBe(stage >= 2);
           await api("posts/"+card+"/card",stage >= 2 ? 200 : 404,true);
-          // Blocks are a member feature. Turning it off currently lifts existing filters.
-          await api("posts/"+otherPost,stage >= 2 ? 404 : 200);
+          // Stored blocks still apply when profile editing is rolled back.
+          await api("posts/"+otherPost,404);
+          await api("posts/"+otherPost,200,true);
+          expect((await api("posts?locale=ko&summary=1",200)).posts)
+            .not.toContainEqual(expect.objectContaining({id:otherPost}));
+          if (stage >= 1) {
+            expect((await api("popular",200)).posts).not.toContainEqual(expect.objectContaining({id:otherPost}));
+            await api("posts/"+otherPost+"/actions",404,false,"PUT",{recommended:true});
+          }
           if (stage >= 2) {
             expect(await api("me?tab=notifications",200)).toMatchObject({preferences:{reply:true,notice:false}});
           }

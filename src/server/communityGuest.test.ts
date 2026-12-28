@@ -9,7 +9,8 @@ import { checkPublicText } from "../utils/communitySafety";
 const post = { kind: "post", password: randomUUID(), title: "질문", body: "같이 해요", locale: "ko", acceptRules: true };
 test("guest fields, contact details and aliases are restricted on the server", () => {
   expect(parseGuestInput(post, "POST")).toMatchObject({ action: "create", alias: "ㅇㅇ", category: "free" });
-  for (const extra of [{ alias: "ＡＤＭＩＮ" }, { alias: "운_영자" }, { password: "short" },
+  for (const extra of [{ alias: "ＡＤＭＩＮ" }, { alias: "운_영자" }, { alias:"ＯＦＦＩＣＩＡＬ" },
+    { body:"디스 코드 연락" }, { body:"카\u200b톡" }, { body:"０１０\u200b-１２３４-５６７８" }, { password: "short" },
     { acceptRules: false }, { pinned: true }, { title: "x".repeat(101) }, { category: "popular" },
     { imageIds: [randomUUID()] }, { body: "abc@example.invalid" }, { body: "https://example.invalid" },
     { body: "０１０-１２３４-５６７８" }, { body: "x".repeat(4001) }, { author_id: randomUUID() }]) {

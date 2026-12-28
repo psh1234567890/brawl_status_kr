@@ -8,6 +8,7 @@ export type AccountRateLimitRule = {
   subject: string;
   windowSeconds: number;
   maxRequests: number;
+  stopOnDeny?: boolean;
 };
 
 export type AccountRateLimitDecision = {
@@ -97,6 +98,7 @@ export async function consumeAccountRateLimits(
       const decision = await consumeRule(rule, client);
       allowed &&= decision.allowed;
       retryAfter = Math.max(retryAfter, decision.retryAfter);
+      if (!decision.allowed && rule.stopOnDeny) break;
     }
     await client.query("COMMIT");
     return { allowed, retryAfter: Math.max(1, retryAfter) };

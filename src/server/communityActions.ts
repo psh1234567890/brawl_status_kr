@@ -42,7 +42,7 @@ export async function setPostAction(userId: string, id: string, change: Change) 
     await client.query("BEGIN");
     // Serialize against moderation, withdrawal and simultaneous changes on this post.
     const { rows } = await client.query(`SELECT author_id, locale FROM public.community_posts p WHERE id=$1 AND status='published'${visibleAuthor("$2","p.author_id")} FOR UPDATE`,
-      process.env.COMMUNITY_MEMBERS_ENABLED === "1" ? [id,userId] : [id]);
+      [id,userId]);
     if (!rows.length) throw new CommunityError(404, "NOT_FOUND");
     const recommend = change.action === "recommend";
     if (recommend && change.enabled && rows[0].author_id === userId) throw new CommunityError(403, "SELF_RECOMMENDATION");

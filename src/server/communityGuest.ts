@@ -106,10 +106,18 @@ export async function reportContent(body: Input) {
   const table = tableFor(body.kind);
   if (typeof body.reason !== "string" || !Object.hasOwn(reportReasons, body.reason)) throw new CommunityError(400, "INVALID_BODY");
   const flag = reportReasons[body.reason as keyof typeof reportReasons];
-  const result = await db.$client.query(`UPDATE public.${table} SET report_flags = report_flags | $2::smallint
-    WHERE id = $1 AND status = 'published'
-    ${body.kind === "comment" ? "AND EXISTS (SELECT 1 FROM public.community_posts p WHERE p.id = post_id AND p.status = 'published')" : ""}`,
-    [idOf(body.id), flag]);
+  const visible = body.kind === "comment"
+    ? "AND EXISTS (SELECT 1 FROM public.community_posts p WHERE p.id = post_id AND p.status = 'published')" : "";
+  // A second report for the same reason has the same receipt, without another row version.
+  const result = await db.$client.query(`WITH changed AS (
+    UPDATE public.${table} SET report_flags = report_flags | $2::smallint
+    WHERE id = $1 AND status = 'published' AND (report_flags & $2::smallint) = 0
+    ${visible}
+    RETURNING 1
+  ) SELECT 1 FROM changed UNION ALL
+    SELECT 1 FROM public.${table} WHERE id = $1 AND status = 'published'
+    ${visible}
+    LIMIT 1`, [idOf(body.id), flag]);
   if (!result.rowCount) throw new CommunityError(404, "NOT_FOUND");
   return { status: "received" };
 }

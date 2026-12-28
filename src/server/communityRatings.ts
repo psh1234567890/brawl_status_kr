@@ -133,7 +133,7 @@ export async function sharedTiers(id: string, viewer?: string): Promise<TierList
   const { rows } = await db.$client.query(`
     SELECT season,patch,mode_id AS "modeId",tiers FROM public.community_tiers t WHERE share_id=$1
       ${visibleAuthor("$2","t.user_id",true)}`,
-    process.env.COMMUNITY_MEMBERS_ENABLED === "1" ? [id,viewer ?? null] : [id]);
+    [id,viewer ?? null]);
   if (!rows.length) throw new CommunityError(404, "NOT_FOUND");
   const { season, patch, modeId, tiers } = rows[0];
   return { scope:{season,patch,modeId}, rows:tiers };

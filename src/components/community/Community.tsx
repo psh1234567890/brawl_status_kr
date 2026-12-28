@@ -273,7 +273,8 @@ export function GuestEditor({ locale, form, onSaved, onCancel, catalog, onMissin
   const [error, setError] = useState<string | null>(null);
   async function submit(payload: CommunityGuestPayload) {
     const session = getAccountSnapshot();
-    if (session.status !== "guest" || !session.communityGuestEnabled) {
+    if (session.status !== "guest" || !(session.communityGuestEnabled ||
+      (form.mode === "withdraw" && session.communityGuestWithdrawalEnabled))) {
       setError("ACCOUNT_MISMATCH");
       return false;
     }
@@ -293,7 +294,10 @@ export function GuestEditor({ locale, form, onSaved, onCancel, catalog, onMissin
       return false;
     }
   }
-  return <GuestForm {...form} locale={locale} busy={false} error={error} onSubmit={submit} onCancel={onCancel} />;
+  return <>
+    <GuestForm {...form} locale={locale} busy={false} error={error} onSubmit={submit} onCancel={onCancel} />
+    <Link className={styles.reportLink} prefetch={false} href={localizedHref(locale, "/privacy")}>{privacyReportLabels[locale]}</Link>
+  </>;
 }
 
 async function reportEntry(payload: CommunityReportPayload) {
@@ -312,17 +316,19 @@ export function CommunityPost({ id, locale, preview }: { id: string; locale: Loc
   const memberId = account.status === "account" ? account.account?.id : undefined;
   const guest = account.status === "guest" && account.communityGuestEnabled === true;
   const canWrite = !!memberId && !!account.account?.onboardingComplete;
-  const enabled = guest || (canWrite && account.communityGuestEnabled === true);
+  const canWithdraw = guest || (account.status === "guest" && account.communityGuestWithdrawalEnabled === true);
+  const canReport = (account.status === "guest" || canWrite) &&
+    (account.communityReportsEnabled === true || account.communityGuestEnabled === true);
   const scope = memberId ?? account.status;
   const [session, setSession] = useState({ scope, version: 0 });
   if (session.scope !== scope) setSession({ scope, version: session.version + 1 });
-  return <Thread key={JSON.stringify([id, locale, scope, enabled])} id={id} locale={locale}
-    preview={!memberId ? preview : undefined} scope={scope} viewerVersion={session.version} userId={memberId} guest={guest} enabled={enabled} canWrite={canWrite} />;
+  return <Thread key={JSON.stringify([id, locale, scope, guest, canReport, canWithdraw])} id={id} locale={locale}
+    preview={!memberId ? preview : undefined} scope={scope} viewerVersion={session.version} userId={memberId} guest={guest} canReport={canReport} canWithdraw={canWithdraw} canWrite={canWrite} />;
 }
 
-function Thread({ id, locale, scope, viewerVersion, userId, guest, enabled, canWrite, preview }: {
+function Thread({ id, locale, scope, viewerVersion, userId, guest, canReport, canWithdraw, canWrite, preview }: {
   preview?: PostPreview;
-  id: string; locale: Locale; scope: string; viewerVersion: number; userId?: string; guest: boolean; enabled: boolean; canWrite: boolean;
+  id: string; locale: Locale; scope: string; viewerVersion: number; userId?: string; guest: boolean; canReport: boolean; canWithdraw: boolean; canWrite: boolean;
 }) {
   const copy = getCommunityMessages(locale);
   const labels = getCommunityGuestMessages(locale);
@@ -360,6 +366,7 @@ function Thread({ id, locale, scope, viewerVersion, userId, guest, enabled, canW
   }
   function entryContent(entry: CommunityEntry, kind: "post" | "comment", children?: ReactNode) {
     const isGuest = entry.authorType === "guest";
+    const enabled = canReport || (canWithdraw && isGuest);
     const author = threadKey(entry);
     const nested = grouped && kind === "comment" && entry.status === "published";
     const blocked = isGuest && muted.has(author);
@@ -397,20 +404,21 @@ function Thread({ id, locale, scope, viewerVersion, userId, guest, enabled, canW
         {guestVisibility[locale][blocked ? 1 : 0]}
       </button>}
     </>;
-    const allowReply = !nested && published && kind === "comment" && !entry.replyTo;
+    const allowReply = (guest || canWrite) && !nested && published && kind === "comment" && !entry.replyTo;
     const allowEdit = guest && published && isGuest;
+    const allowWithdrawal = canWithdraw && published && isGuest;
     const cancel = () => setEditing(null);
     return <>
       <GuestActions locale={locale} hideBadge={nested} entry={{ ...target, authorType: entry.authorType ?? "member", status: entry.status }}
         blocked={blocked} onBlockChange={isGuest ? changeBlock : undefined}
-        onReport={published && !entry.isOwner ? reportEntry : undefined}
+        onReport={canReport && published && !entry.isOwner ? reportEntry : undefined}
         onEdit={allowEdit ? () => setEditing({ id: entry.id, mode: "edit" }) : undefined}
-        onWithdraw={allowEdit ? () => setEditing({ id: entry.id, mode: "withdraw" }) : undefined}>
+        onWithdraw={allowWithdrawal ? () => setEditing({ id: entry.id, mode: "withdraw" }) : undefined}>
         {content}
         {allowReply && <button type="button" className={styles.secondary} aria-expanded={active === "reply"}
           onClick={() => setEditing(active === "reply" ? null : { id: entry.id, mode: "reply" })}>{labels.reply}</button>}
       </GuestActions>
-      {!blocked && allowEdit && (active === "edit" || active === "withdraw") &&
+      {!blocked && ((allowEdit && active === "edit") || (allowWithdrawal && active === "withdraw")) &&
         <GuestEditor key={active} locale={locale} form={active === "edit"
           ? { mode: active, target, initial: { title: entry.title, body: entry.body } }
           : { mode: active, target }} onCancel={cancel} onSaved={() => {

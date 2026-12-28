@@ -6,6 +6,7 @@ import { getCommunityListingMessages } from "../../i18n/communityListingMessages
 import { getCommunityMessages } from "../../i18n/communityMessages";
 import type { Locale } from "../../i18n/config";
 import type { CommunityKind } from "../../utils/community";
+import CommunityFormActions from "./CommunityFormActions";
 import styles from "./CommunityGuest.module.css";
 
 const categories = ["free", "question", "guide", "show", "team"] as const;
@@ -203,10 +204,10 @@ function GuestForm(props: CommunityGuestFormProps) {
           </label>
         </>}
         {withdrawing && <p className={styles.notice}>{copy.withdrawnNotice}</p>}
-        <div className={styles.actions}>
+        <CommunityFormActions className={styles.actions}>
           <button type="submit" disabled={!hydrated} className={withdrawing ? styles.danger : styles.primary}>{submitLabel}</button>
           <button type="button" onClick={cancel}>{copy.cancel}</button>
-        </div>
+        </CommunityFormActions>
       </fieldset>
       {busy && <p role="status">{board.loading}</p>}
       {error && <p id={errorId} role="alert" className={styles.error}>

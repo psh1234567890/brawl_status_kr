@@ -56,7 +56,11 @@ export default function CommunityListing({
   useEffect(() => {
     if (preview && !previewVisible) photoDialog.current?.close();
   }, [preview, previewVisible]);
-  const visibleCategories = ["all", "popular", ...categories] as const;
+  const visibleCategories: readonly CommunityListingFilters["category"][] = rankingEnabled
+    ? ["all", "popular", ...categories] : ["all", ...categories];
+  const canShowBookmarks = showBookmarks && canShowMine && rankingEnabled;
+  const mine = canShowMine && filters.mine;
+  const bookmarks = canShowBookmarks && !!filters.bookmarks;
   const activeCategory = filters.category === "popular" && !rankingEnabled ? "all" : filters.category;
   const activeSort = filters.sort === "recommended" && !rankingEnabled ? "latest" : filters.sort;
   const orderedPosts = [...posts.filter(post => post.pinned), ...posts.filter(post => !post.pinned)];
@@ -64,7 +68,7 @@ export default function CommunityListing({
   const dateFormat = new Intl.DateTimeFormat(numberLocales[locale], { dateStyle: "medium" });
 
   function update(changes: Partial<CommunityListingFilters>) {
-    onChange({ ...filters, category: activeCategory, sort: activeSort, mine: canShowMine && filters.mine, page: 1, ...changes });
+    onChange({ ...filters, category: activeCategory, sort: activeSort, mine, bookmarks, page: 1, ...changes });
   }
 
   function openPhoto(photo: CommunityImage) {
@@ -76,31 +80,22 @@ export default function CommunityListing({
     <div className={styles.toolbar}>
       <div className={styles.filters} role="group" aria-label={copy.title}>
         {visibleCategories.map(category => <button key={category} type="button"
-          disabled={category === "popular" && !rankingEnabled}
-          aria-pressed={activeCategory === category && !filters.mine && !filters.bookmarks}
+          aria-pressed={activeCategory === category && !mine && !bookmarks}
           onClick={() => update({ category, mine: false, bookmarks: false,
             ...(category === "popular" ? { sort: "recommended" } : {}) })}>
           {category === "all" ? copy.all : labels[category]}
         </button>)}
-        {canShowMine && <button type="button" aria-pressed={filters.mine}
-          onClick={() => update({ mine: !filters.mine, category: "all", bookmarks: false })}>{copy.mine}</button>}
-        {showBookmarks && canShowMine && rankingEnabled && <button type="button" aria-pressed={!!filters.bookmarks}
-          onClick={() => update({ bookmarks: !filters.bookmarks, category: "all", mine: false })}>{engagement.bookmark}</button>}
+        {canShowMine && <button type="button" aria-pressed={mine}
+          onClick={() => update({ mine: !mine, category: "all", bookmarks: false })}>{copy.mine}</button>}
+        {canShowBookmarks && <button type="button" aria-pressed={bookmarks}
+          onClick={() => update({ bookmarks: !bookmarks, category: "all", mine: false })}>{engagement.bookmark}</button>}
       </div>
       <AppLink className={styles.write} href={localizedHref(locale, "/community/new")}>{copy.write}</AppLink>
     </div>
 
-    <div className={styles.controls}>
-      <ListingSearch locale={locale} field={filters.field} query={filters.query}
-        onSearch={query => update({ query })} onFieldChange={field => update({ field })} />
-      <label className={styles.sort}>{labels.sort}
-        <select value={activeSort} onChange={event => update({ sort: event.target.value as CommunityListingFilters["sort"] })}>
-          <option value="latest">{labels.latest}</option>
-          <option value="recommended" disabled={!rankingEnabled}>{labels.recommended}</option>
-          <option value="byComments">{labels.byComments}</option>
-        </select>
-      </label>
-    </div>
+    <ListingSearch locale={locale} field={filters.field} query={filters.query} sort={activeSort}
+      rankingEnabled={rankingEnabled} onSearch={query => update({ query })}
+      onFieldChange={field => update({ field })} onSortChange={sort => update({ sort })} />
 
     <p className={statusMessage ? styles.message : styles.srOnly} role="status">{statusMessage}</p>
     {status === "error" && <div className={styles.message}>
@@ -124,7 +119,7 @@ export default function CommunityListing({
                 <span>{post.authorType === "guest" && `[${guestLabels[locale]}] `}{post.alias}</span>
                 {Number.isFinite(date.getTime()) && <time dateTime={post.createdAt}>{dateFormat.format(date)}</time>}
                 <span>{copy.comments} {formatItems(locale, post.commentCount)}</span>
-                {post.recommendationCount !== undefined && <span>{engagement.recommendations} {post.recommendationCount.toLocaleString(numberLocales[locale])}</span>}
+                {rankingEnabled && post.recommendationCount !== undefined && <span>{engagement.recommendations} {post.recommendationCount.toLocaleString(numberLocales[locale])}</span>}
               </div>
             </div>
             {photo && <ListingPhoto key={photo.id} photo={photo} alt="" fallback={labels.imageUnavailable}
@@ -151,12 +146,18 @@ export default function CommunityListing({
   </section>;
 }
 
-function ListingSearch({ locale, field, query, onSearch, onFieldChange }: {
-  locale: Locale; field: CommunityListingFilters["field"]; query: string;
-  onSearch: (query: string) => void; onFieldChange: (field: CommunityListingFilters["field"]) => void;
+function ListingSearch({ locale, field, query, sort, rankingEnabled, onSearch, onFieldChange, onSortChange }: {
+  locale: Locale;
+  field: CommunityListingFilters["field"];
+  query: string;
+  sort: CommunityListingFilters["sort"];
+  rankingEnabled: boolean;
+  onSearch: (query: string) => void;
+  onFieldChange: (field: CommunityListingFilters["field"]) => void;
+  onSortChange: (sort: CommunityListingFilters["sort"]) => void;
 }) {
   const copy = getCommunityMessages(locale);
-  const { searchBy } = getCommunityListingMessages(locale);
+  const labels = getCommunityListingMessages(locale);
   const { search } = getMessages(locale).home;
   const [draft, setDraft] = useState(query);
   const [submittedQuery, setSubmittedQuery] = useState(query);
@@ -169,16 +170,25 @@ function ListingSearch({ locale, field, query, onSearch, onFieldChange }: {
     event.preventDefault();
     onSearch((input.current?.value ?? draft).trim());
   }}>
-    <label className={styles.field}>{searchBy}
+    <label className={styles.field}>{labels.searchBy}
       <select value={field} onChange={event => onFieldChange(event.target.value as CommunityListingFilters["field"])}>
         <option value="title">{copy.titleLabel}</option>
         <option value="body">{copy.bodyLabel}</option>
         <option value="author">{copy.author}</option>
       </select>
     </label>
-    <input ref={input} type="search" maxLength={80} aria-label={search} value={draft}
-      onChange={event => setDraft(event.target.value)} />
-    <button type="submit">{search}</button>
+    <label className={styles.field}>{labels.sort}
+      <select value={sort} onChange={event => onSortChange(event.target.value as CommunityListingFilters["sort"])}>
+        <option value="latest">{labels.latest}</option>
+        {rankingEnabled && <option value="recommended">{labels.recommended}</option>}
+        <option value="byComments">{labels.byComments}</option>
+      </select>
+    </label>
+    <div className={styles.searchInput}>
+      <input ref={input} type="search" maxLength={80} aria-label={search} value={draft}
+        onChange={event => setDraft(event.target.value)} />
+      <button type="submit">{search}</button>
+    </div>
   </form>;
 }
 

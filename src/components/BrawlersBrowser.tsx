@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "./AppLink";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useEarlyInput } from "../hooks/useEarlyInput";
 import { localizedHref, numberLocales, type Locale } from "../i18n/config";
 import { getCatalogPageMessages } from "../i18n/catalogPageMessages";
@@ -11,6 +11,7 @@ import {
 } from "../i18n/brawlerBrowserMessages";
 import BrawlerPortrait from "./BrawlerPortrait";
 import StatSymbol from "./StatSymbol";
+import styles from "./BrawlersBrowser.module.css";
 
 export type BrawlerBrowserItem = {
   id: number;
@@ -29,9 +30,11 @@ export type BrawlerBrowserItem = {
 export default function BrawlersBrowser({
   brawlers,
   locale,
+  summary,
 }: {
   brawlers: BrawlerBrowserItem[];
   locale: Locale;
+  summary?: ReactNode;
 }) {
   const browserCopy = getBrawlerBrowserMessages(locale);
   const catalogCopy = getCatalogPageMessages(locale).brawlers.list;
@@ -70,7 +73,7 @@ export default function BrawlersBrowser({
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[minmax(0,1fr)_190px_190px_auto] md:items-center">
+      <section className={styles.filters + " rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4"}>
         <label className="sr-only" htmlFor="brawler-search">
           {browserCopy.searchAria}
         </label>
@@ -81,7 +84,8 @@ export default function BrawlersBrowser({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={browserCopy.searchPlaceholder}
-          className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-bold text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+          enterKeyHint="search"
+          className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base font-bold text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
         />
 
         <label className="sr-only" htmlFor="brawler-rarity-filter">
@@ -118,11 +122,12 @@ export default function BrawlersBrowser({
           ))}
         </select>
 
-        <p className="text-sm font-black text-slate-500 md:text-right" aria-live="polite">
+        <p className={styles.count + " text-sm font-black text-slate-500"} aria-live="polite">
           {formatBrawlerResultCount(locale, filteredBrawlers.length)}
         </p>
       </section>
 
+      {summary}
       {filteredBrawlers.length ? (
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredBrawlers.map((brawler, index) => {
@@ -145,7 +150,7 @@ export default function BrawlersBrowser({
                     className="h-16 w-16 shrink-0 rounded-md bg-blue-50 object-contain"
                   />
                   <div className="min-w-0">
-                    <h2 className="truncate text-lg font-black text-slate-900">
+                    <h2 className="text-lg font-black text-slate-900 [overflow-wrap:anywhere]">
                       {displayName}
                     </h2>
                     <p className="flex items-center gap-1 text-xs font-bold text-blue-600">
@@ -162,7 +167,7 @@ export default function BrawlersBrowser({
                 </p>
                 <Link
                   href={localizedHref(locale, "/brawlers/" + brawler.id)}
-                  className="mt-4 inline-flex rounded-lg bg-blue-600 px-4 py-2 text-xs font-black text-white shadow-sm transition-colors hover:bg-blue-700"
+                  className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-blue-600 px-4 py-2 text-xs font-black text-white shadow-sm transition-colors hover:bg-blue-700"
                 >
                   {catalogCopy.detailView}
                 </Link>

@@ -1,0 +1,18 @@
+.filters {
+  display: grid;
+  min-inline-size: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 8px;
+}
+
+.filters input, .filters .count { grid-column: 1 / -1; }
+.filters :is(input, select) { min-inline-size: 0; max-inline-size: 100%; }
+
+@media (min-width: 768px) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 190px) minmax(0, 190px) minmax(0, auto);
+    align-items: center;
+  }
+  .filters input, .filters .count { grid-column: auto; }
+  .count { text-align: end; }
+}

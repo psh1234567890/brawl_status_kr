@@ -53,25 +53,25 @@ export default function PlayerProfile({
   }[locale];
   return (
     <section className="w-full overflow-hidden border-b border-slate-200 bg-white" aria-label={copy.profileIcon}>
-      <div className="py-4 sm:py-6">
+      <div className="py-2 sm:py-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           {playerData.icon ? (
             <BrawlImage
               src={getPlayerIconUrl(playerData.icon.id)}
               alt={copy.profileIcon}
               width={64}
               height={64}
-              className="h-16 w-16 shrink-0 -rotate-3 rounded-xl border-4 border-[#ffdf6b] bg-[#ffdf6b] object-cover sm:h-20 sm:w-20"
+              className="h-12 w-12 shrink-0 -rotate-3 rounded-xl border-4 border-[#ffdf6b] bg-[#ffdf6b] object-cover sm:h-20 sm:w-20"
               fallbackText="P"
             />
           ) : (
-            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-lg font-black text-slate-400 sm:h-20 sm:w-20">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-lg font-black text-slate-400 sm:h-20 sm:w-20">
               P
             </span>
           )}
           <div className="min-w-0">
-            <h1 className="text-2xl font-black leading-snug tracking-normal text-slate-950 [overflow-wrap:anywhere] sm:text-3xl" style={{ color: `color-mix(in srgb, ${nameColor} 35%, #232238)` }}>
+            <h1 className="text-xl font-black leading-snug tracking-normal text-slate-950 [overflow-wrap:anywhere] sm:text-3xl" style={{ color: `color-mix(in srgb, ${nameColor} 35%, #232238)` }}>
               {playerData.name}
             </h1>
             <p className="mt-0.5 break-all text-xs font-bold text-slate-500" title={hubCopy.tag}>
@@ -90,7 +90,7 @@ export default function PlayerProfile({
         </div>
       </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl bg-[#f5f4fa] p-3 sm:grid-cols-3 sm:p-4">
+      <div className="mt-2 grid grid-cols-2 gap-2 rounded-xl bg-[#f5f4fa] p-2 sm:mt-5 sm:grid-cols-3 sm:gap-3 sm:p-4">
         <HeroStat numeric label={copy.currentTrophies} value={playerData.trophies.toLocaleString(numberLocales[locale])}
           icon={<StatSymbol kind="trophy" size={26} />} />
         <HeroStat numeric label={hubCopy.recent} value={statValue(recentState, `${recentWinRate}%`)}
@@ -152,11 +152,11 @@ function HeroStat({ label, value, detail, icon, numeric = false }: {
   label: string; value: string; detail?: string; icon: ReactNode; numeric?: boolean;
 }) {
   return (
-    <div className="min-w-0 p-2 sm:p-3">
+    <div className="min-w-0 px-1 py-1.5 sm:p-3">
       <p className="text-xs font-bold text-slate-500">{label}</p>
-      <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
+      <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 sm:mt-2 sm:gap-2">
         {icon}
-        <strong className={`font-extrabold tabular-nums text-blue-700 sm:text-3xl ${numeric ? "shrink-0 whitespace-nowrap text-2xl" : "min-w-0 break-words text-xl"}`}>{value}</strong>
+        <strong className={`font-extrabold tabular-nums text-blue-700 sm:text-3xl ${numeric ? "min-w-0 [overflow-wrap:anywhere] text-xl sm:whitespace-nowrap" : "min-w-0 break-words text-lg"}`}>{value}</strong>
       </div>
       {detail ? <p className="mt-1 text-[11px] font-medium text-slate-500">{detail}</p> : null}
     </div>

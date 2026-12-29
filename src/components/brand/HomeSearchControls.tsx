@@ -1,6 +1,6 @@
 "use client";
 
-import type { RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { getBrandMessages } from "../../i18n/brandMessages";
 import { localizedHref, numberLocales, type Locale } from "../../i18n/config";
 import { formatItems } from "../../i18n/formatters";
@@ -46,7 +46,7 @@ export function HomeSearchControls({
     }}>
       <input ref={field} name="tag" value={tag} onChange={event => onTagChange(event.target.value)}
         aria-label={copy.playerTag} placeholder={copy.playerTagPlaceholder}
-        maxLength={16} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+        maxLength={16} autoComplete="off" autoCorrect="off" autoCapitalize="characters" enterKeyHint="search" spellCheck={false} />
       <button type="submit" disabled={loading}>{loading ? copy.searching : copy.search}</button>
     </form>
     <MyTagSearchButton locale={locale} loading={loading} onSearch={onSearch} />
@@ -68,7 +68,7 @@ export function HomeSearchControls({
                   ? profileReturnMessages[locale].local + " · " + lastChecked.toLocaleString(numberLocales[locale])
                   : undefined}
                 onClick={() => { sendUsageEvent("profile_reopen"); onSearch(savedTag); }}>
-                  {profile && <span>{profile.name} · {profile.trophies.toLocaleString(numberLocales[locale])}</span>}
+                  {profile && <span><bdi>{profile.name}</bdi> · {profile.trophies.toLocaleString(numberLocales[locale])}</span>}
                   <small>{savedTag}</small>
                 </button>
               </li>;
@@ -81,14 +81,27 @@ export function HomeSearchControls({
 
 export function HomeBottomNavigation({ locale, activeHref = "/" }: { locale: Locale; activeHref?: string }) {
   const { home, common } = getMessages(locale);
+  const slot = useRef<HTMLDivElement>(null);
+  const navigation = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const spacer = slot.current;
+    const bar = navigation.current;
+    if (!spacer || !bar || typeof ResizeObserver !== "function") return;
+    const resize = new ResizeObserver(() => {
+      spacer.style.setProperty("--mobile-nav-height", Math.ceil(bar.getBoundingClientRect().height) + "px");
+    });
+    resize.observe(bar);
+    return () => resize.disconnect();
+  }, []);
   const destinations: { href: string; label: string; icon: StatSymbolKind }[] = [
     { href: "/", label: home.mobileHome, icon: "search" },
     { href: "/meta", label: home.mobileMeta, icon: "target" },
     { href: "/minigames", label: common.minigames, icon: "gamepad" },
     { href: "/brawlers", label: common.brawlers, icon: "star" },
   ];
-  return <div className={styles.bottomSlot}>
-    <nav className={styles.bottom} aria-label={home.mobileNav}>
+  return <div ref={slot} className={styles.bottomSlot}>
+    <nav ref={navigation} className={styles.bottom} aria-label={home.mobileNav}>
       {destinations.map(({ href, label, icon }) =>
         <AppLink key={href} href={localizedHref(locale, href)} aria-current={href === activeHref ? "page" : undefined}>
           <StatSymbol kind={icon} size={20} />

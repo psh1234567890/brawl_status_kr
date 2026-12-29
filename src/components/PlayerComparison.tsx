@@ -11,6 +11,7 @@ import { translateBrawlerName } from "../utils/brawlTranslations";
 import { comparisonPath, higherValueSide, summarizeComparedPlayer, validatedComparisonTags } from "../utils/playerComparison";
 import BrawlImage from "./BrawlImage";
 import StatSymbol from "./StatSymbol";
+import CommunityFormActions from "./community/CommunityFormActions";
 import { sendUsageEvent } from "../utils/clientUsage";
 
 type Result = { state: "idle" | "loading" } | { state: "error"; code: number | null } | { state: "ready"; player: PlayerData };
@@ -157,19 +158,23 @@ export default function PlayerComparison({ locale = "ko", initialA = "", initial
   const busy = left.state === "loading" || right.state === "loading";
   return <div className="space-y-6">
     <form onSubmit={submit} className="rounded-2xl border border-amber-200 bg-[#fff5ce] p-4 sm:p-6">
-      <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end sm:gap-3">
         {([[copy.first, "a", tagA, setTagA, fieldA], [copy.second, "b", tagB, setTagB, fieldB]] as const).map(([label, name, value, setter, field]) =>
           <label key={name} className="block min-w-0">
             <span className="mb-2 block text-sm font-bold text-slate-700">{label}</span>
             {/* The names match the shared-link parameters, so submitting before the scripts load opens the same comparison. */}
             <input ref={field} name={name} aria-label={label} value={value} onChange={e => setter(e.target.value)}
-              placeholder="#9C82J8YPP" maxLength={16} autoCapitalize="characters" autoComplete="off" spellCheck={false}
+              placeholder="#9C82J8YPP" maxLength={16} autoCapitalize="characters" autoComplete="off" autoCorrect="off" enterKeyHint="search" spellCheck={false}
               className="min-h-12 w-full rounded-lg border border-[#d5cba4] bg-white px-3 text-base font-semibold focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200" />
           </label>)}
-        <button type="submit" disabled={busy}
-          className="min-h-12 rounded-lg bg-blue-600 px-6 text-sm font-bold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60">
-          {busy ? copy.busy : copy.action}
-        </button>
+        <div className="col-span-2 min-w-0 sm:col-span-1">
+          <CommunityFormActions>
+            <button type="submit" disabled={busy}
+              className="min-h-12 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white [overflow-wrap:anywhere] hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60 sm:px-6">
+              {busy ? copy.busy : copy.action}
+            </button>
+          </CommunityFormActions>
+        </div>
       </div>
       {error ? <p role="alert" className="mt-3 text-sm font-bold text-rose-700">{error}</p> : null}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">

@@ -7,6 +7,7 @@ vi.mock("./brawlify", () => ({
   getBrawlifyMaps: mocks.maps,
   getBrawlifyGameModes: mocks.modes,
 }));
+import sitemap from "../app/sitemap";
 import { brawlerCatalog, mapCatalog, modeCatalog } from "./detailCatalog";
 
 describe("public detail catalog", () => {
@@ -33,6 +34,21 @@ describe("public detail catalog", () => {
     expect(maps.indexable.has("2")).toBe(false);
     expect(maps.byId.has("2")).toBe(true);
     expect(maps.byId.has("83")).toBe(false);
+  });
+
+  it("refuses to regenerate a partial sitemap and recovers all ten detail URLs", async () => {
+    mocks.brawlers.mockResolvedValue({ list: [{ id: 20 }] });
+    mocks.modes.mockResolvedValue({ list: [{ id: 30 }] });
+    mocks.maps.mockRejectedValueOnce(new Error("catalog offline"));
+    await expect(sitemap()).rejects.toThrow("catalog offline");
+    mocks.maps.mockResolvedValueOnce({ list: [] });
+    await expect(sitemap()).rejects.toThrow("Invalid public catalog");
+    mocks.maps.mockResolvedValueOnce({ list: [{ id: 1 }, { id: 2, disabled: true }] });
+    const urls = (await sitemap()).map(entry => entry.url);
+    for (const path of ["/maps/1", "/brawlers/20", "/gamemodes/30"]) {
+      expect(urls.filter(url => url.endsWith(path))).toHaveLength(10);
+    }
+    expect(urls.some(url => url.endsWith("/maps/2"))).toBe(false);
   });
 
   it("fails regeneration rather than turning an outage into a cached not-found", async () => {

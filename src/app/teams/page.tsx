@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { localeAlternates } from "../../i18n/config";
 import PortalLayout from "../../components/PortalLayout";
 import TeamMetaBrowser from "../../components/TeamMetaBrowser";
 
 export const metadata: Metadata = {
   title: "팀 조합 추천",
   description: "저장된 팀전 표본 기반으로 맵별 브롤러 팀 조합 승률과 추천 점수를 확인합니다.",
-  alternates: { canonical: "/teams" },
+  alternates: { canonical: "/teams", languages: localeAlternates("/teams") },
 };
 
 export default function TeamsPage() {

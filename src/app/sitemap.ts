@@ -6,16 +6,7 @@ import {
   localizedLocales,
   type Locale,
 } from "../i18n/config";
-import {
-  getBrawlifyBrawlers,
-  getBrawlifyGameModes,
-  getBrawlifyMaps,
-} from "../server/brawlify";
-import {
-  selectIndexableBrawlers,
-  selectIndexableGameModes,
-  selectIndexableMaps,
-} from "../utils/seoIndexing";
+import { brawlerCatalog, mapCatalog, modeCatalog } from "../server/detailCatalog";
 import { miniGames } from "../utils/minigames/registry";
 
 const siteUrl = "https://www.brawl-o1.site";
@@ -67,38 +58,32 @@ const enabledMiniGameRoutes: SitemapEntry[] = miniGames
   })));
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [brawlersResult, mapsResult, modesResult] = await Promise.allSettled([
-    getBrawlifyBrawlers(),
-    getBrawlifyMaps(),
-    getBrawlifyGameModes(),
+  // Never publish a partial sitemap on an upstream error. Fail the build
+  // or ISR refresh, keeping the last successful snapshot on revalidation.
+  const [brawlers, maps, modes] = await Promise.all([
+    brawlerCatalog.read(),
+    mapCatalog.read(),
+    modeCatalog.read(),
   ]);
 
   return [
     ...staticRoutes,
     ...localizedCopies,
     ...enabledMiniGameRoutes,
-    ...localizedEntriesFromResult(
-      brawlersResult,
-      selectIndexableBrawlers,
-      (item) => `/brawlers/${item.id}`,
-      "weekly",
-      0.55,
-    ),
-    ...localizedEntriesFromResult(
-      mapsResult,
-      selectIndexableMaps,
-      (item) => `/maps/${item.id}`,
-      "weekly",
-      0.55,
-    ),
-    ...localizedEntriesFromResult(
-      modesResult,
-      selectIndexableGameModes,
-      (item) => `/gamemodes/${item.id}`,
-      "weekly",
-      0.45,
-    ),
+    ...catalogEntries("brawlers", brawlers.selected, 0.55),
+    ...catalogEntries("maps", maps.selected, 0.55),
+    ...catalogEntries("gamemodes", modes.selected, 0.45),
   ];
+}
+
+function catalogEntries(kind: string, items: { id: number }[], priority: number) {
+  return items.flatMap(({ id }) => {
+    const path = `/${kind}/${id}`;
+    return [
+      localizedRoute(path, "weekly", priority),
+      ...localizedLocales.map((locale) => localizedCopy(locale, path, "weekly", priority - 0.05)),
+    ];
+  });
 }
 
 function localizedRoute(
@@ -148,25 +133,4 @@ function route(
     priority,
     url: `${siteUrl}${path}`,
   };
-}
-
-function localizedEntriesFromResult<T extends { id: number | string }>(
-  result: PromiseSettledResult<{ list: T[] }>,
-  selector: (items: T[]) => T[],
-  pathFor: (item: T) => string,
-  changeFrequency: SitemapEntry["changeFrequency"],
-  priority: number,
-) {
-  if (result.status !== "fulfilled") return [];
-  return selector(result.value.list.filter((item) => item.id !== undefined && item.id !== null)).flatMap(
-    (item) => {
-      const path = pathFor(item);
-      return [
-        localizedRoute(path, changeFrequency, priority),
-        ...localizedLocales.map((locale) =>
-          localizedCopy(locale, path, changeFrequency, Math.max(0.3, priority - 0.05)),
-        ),
-      ];
-    },
-  );
 }

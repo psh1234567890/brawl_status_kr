@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import PortalLayout, { StatPill } from "../../components/PortalLayout";
-import { numberLocales, type Locale } from "../../i18n/config";
+import { localeAlternates, numberLocales, type Locale } from "../../i18n/config";
 import { getMessages } from "../../i18n/messages";
 import { getDataStatus, type PopularRow } from "../../server/dataStatus";
 import { translateBrawlerName, translateMapName } from "../../utils/brawlTranslations";
@@ -9,7 +9,7 @@ import { translateBrawlerName, translateMapName } from "../../utils/brawlTransla
 export const metadata: Metadata = {
   title: "데이터 수집 현황",
   description: "Brawloop에 저장된 전투 기록 표본과 수집 현황을 확인합니다.",
-  alternates: { canonical: "/status" },
+  alternates: { canonical: "/status", languages: localeAlternates("/status") },
 };
 
 export default function StatusPage() {

@@ -50,6 +50,7 @@ test("only the reviewed original can be indexed and revocation removes its previ
   async function absent() {
     const source = await html();
     expect(source).toMatch(/name="robots" content="noindex/);
+    expect(source).not.toContain('rel="canonical"');
     expect(source).not.toContain(title);
     expect(source).not.toContain(body);
     expect(await (await request.get(xml)).text()).not.toContain(id);
@@ -77,10 +78,15 @@ test("only the reviewed original can be indexed and revocation removes its previ
     expect(await (await request.get(xml)).text()).toContain("<loc>"+origin+path+"</loc>");
     await db.query("UPDATE community_posts SET report_flags=1 WHERE id=$1",[id]);
     await absent();
-    await db.query("UPDATE community_posts SET report_flags=0,body=$2 WHERE id=$1",[id,body+" https://spam.invalid"]);
+    for (const suffix of ["https://spam.invalid", "test@example.invalid", "#QQQQ999", "010-0000-0000"]) {
+      await db.query("UPDATE community_posts SET report_flags=0,body=$2 WHERE id=$1",[id,body+" "+suffix]);
+      await absent();
+    }
+    // A public edit awaiting fresh review must also remove the old preview.
+    await db.query("UPDATE community_posts SET reviewed_at=NULL,body=$2 WHERE id=$1",[id,body]);
     await absent();
     for(const status of ["hidden","rejected","pending","withdrawn"]){
-      await db.query("UPDATE community_posts SET status=$2,body=$3 WHERE id=$1",[id,status,body]);
+      await db.query("UPDATE community_posts SET status=$2,body=$3,reviewed_at=now() WHERE id=$1",[id,status,body]);
       await absent();
     }
   } finally { await db.end(); }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import styles from "./summary.module.css";
 import Link from "../../components/AppLink";
 import { translateBrawlerClassName, translateBrawlerDescription, translateBrawlerName, translateRarityName } from "../../utils/brawlTranslations";
 import BrawlersBrowser from "../../components/BrawlersBrowser";
@@ -36,14 +37,15 @@ export async function BrawlersPageContent({ locale }: { locale: Locale }) {
       description={copy.list.description}
       actions={<LinkButton href={localizedHref(locale, "/")}>{copy.list.action}</LinkButton>}
     >
-      <section className="grid gap-3 sm:grid-cols-3">
-        <StatPill label={copy.list.totalBrawlers} value={brawlers.length} icon="players" />
-        <StatPill label={copy.list.releasedBrawlers} value={released.length} icon="win" />
-        <StatPill label={copy.list.rarityCount} value={rarities.size} icon="star" />
-      </section>
-
       <BrawlersBrowser
         locale={locale}
+        summary={
+          <section data-brawler-summary="" className={styles.summary}>
+            <StatPill label={copy.list.totalBrawlers} value={brawlers.length} icon="players" />
+            <StatPill label={copy.list.releasedBrawlers} value={released.length} icon="win" />
+            <StatPill label={copy.list.rarityCount} value={rarities.size} icon="star" />
+          </section>
+        }
         brawlers={released.map((brawler) => ({
           id: brawler.id,
           name: brawler.name,

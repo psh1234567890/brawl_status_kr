@@ -1,0 +1,24 @@
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (width < 40rem) {
+  .summary {
+    gap: 0.375rem;
+  }
+
+  .summary > div {
+    display: flex;
+    flex-direction: column;
+    padding: 0.5rem;
+  }
+
+  .summary p:first-child {
+    flex-grow: 1;
+    overflow-wrap: anywhere;
+    letter-spacing: normal;
+    color: var(--color-slate-600);
+  }
+}

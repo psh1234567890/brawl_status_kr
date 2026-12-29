@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { localeAlternates } from "../../i18n/config";
 import PortalLayout from "../../components/PortalLayout";
 import RankingsBrowser from "../../components/RankingsBrowser";
 import { getBrawlifyBrawlers } from "../../server/brawlify";
@@ -6,7 +7,7 @@ import { getBrawlifyBrawlers } from "../../server/brawlify";
 export const metadata: Metadata = {
   title: "브롤스타즈 랭킹",
   description: "공식 Brawl Stars API 기반 글로벌/국가별 플레이어, 클럽, 브롤러 랭킹을 확인합니다.",
-  alternates: { canonical: "/rankings" },
+  alternates: { canonical: "/rankings", languages: localeAlternates("/rankings") },
 };
 
 export default async function RankingsPage() {

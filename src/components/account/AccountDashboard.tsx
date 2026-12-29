@@ -106,8 +106,8 @@ export default function AccountDashboard({ locale, accountId, revision, nickname
   }, [accountId, revision]);
 
   return <section className="space-y-4" aria-label={copy.title}>
-    <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-blue-800 via-blue-700 to-indigo-800 px-5 py-6 text-white shadow-sm sm:px-7">
-      <p className="text-xs font-black uppercase tracking-wider text-blue-100">{copy.profile} · {nickname}</p>
+    <div className="overflow-hidden rounded-2xl [overflow-wrap:anywhere] bg-gradient-to-br from-blue-800 via-blue-700 to-indigo-800 px-5 py-6 text-white shadow-sm sm:px-7">
+      <p className="text-xs font-black uppercase tracking-wider text-blue-100">{nickname}</p>
       <h2 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">{copy.title}</h2>
       <p className="mt-2 max-w-2xl text-sm font-semibold leading-6 text-blue-100">{copy.subtitle}</p>
       <div className="mt-4 flex flex-wrap gap-2">
@@ -161,7 +161,6 @@ export default function AccountDashboard({ locale, accountId, revision, nickname
               </div>
             ) : null}
           </> : <p role={dataError ? "alert" : "status"} className="mt-4 text-sm text-slate-600">{copy.unavailable}</p>}
-        {validTag ? <Link href={`${localizedHref(locale, "/")}?tag=${encodeURIComponent(tag)}`} onClick={() => sendUsageEvent("profile_reopen")} className="mt-4 inline-flex min-h-11 items-center text-sm font-black text-blue-700 underline">{copy.openSearch} →</Link> : null}
       </article>
 
       <article className="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-sm" aria-label={copy.rankings}>

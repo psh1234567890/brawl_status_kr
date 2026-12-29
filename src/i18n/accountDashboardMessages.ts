@@ -10,12 +10,12 @@ type DashboardCopy = {
   noRecent: string; recentBests: string; noActivity: string; edit: string;
 };
 const ko: DashboardCopy = {
-  searchMine: "내 대표 태그 바로 검색", title: "마이페이지 대시보드",
+  searchMine: "내 대표 태그 바로 검색", title: "마이페이지",
   subtitle: "내 플레이어 정보, 개인 최고기록, 서버 검증 순위를 한눈에 확인해.",
   profile: "계정", player: "대표 태그", loading: "불러오는 중…", unavailable: "정보를 불러오지 못했어.",
   noTag: "대표 태그를 아직 등록하지 않았어.", configure: "아래 계정 설정에서 대표 태그를 등록해 줘.",
   trophies: "현재 트로피", highest: "최고 트로피", victories: "3대3 승리", brawlers: "보유 브롤러",
-  myPlayer: "내 플레이어", openSearch: "플레이어 검색 화면으로 이동",
+  myPlayer: "내 플레이어", openSearch: "플레이어 검색",
   personalBests: "개인 최고기록 요약", noBests: "아직 동기화된 기록이 없어.",
   rankings: "내 서버 검증 랭킹", today: "오늘", week: "최근 7일", all: "전체",
   rank: "{rank}위", unranked: "기록 없음", recent: "이 기기의 최근 검색 태그",

@@ -13,6 +13,7 @@ import BrawlImage from "./BrawlImage";
 import StatSymbol from "./StatSymbol";
 import CommunityFormActions from "./community/CommunityFormActions";
 import { sendUsageEvent } from "../utils/clientUsage";
+import styles from "./PlayerComparison.module.css";
 
 type Result = { state: "idle" | "loading" } | { state: "error"; code: number | null } | { state: "ready"; player: PlayerData };
 const idle: Result = { state: "idle" };
@@ -112,7 +113,7 @@ export default function PlayerComparison({ locale = "ko", initialA = "", initial
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    search(tagA, tagB);
+    if (!busy) search(tagA, tagB);
   }
 
   async function share() {
@@ -156,35 +157,36 @@ export default function PlayerComparison({ locale = "ko", initialA = "", initial
     [copy.rankedHighest, ranked(left.player.highestAllTimeRankedRankName, left.player.highestAllTimeRankedElo), ranked(right.player.highestAllTimeRankedRankName, right.player.highestAllTimeRankedElo)],
   ] : [];
   const busy = left.state === "loading" || right.state === "loading";
-  return <div className="space-y-6">
-    <form onSubmit={submit} className="rounded-2xl border border-amber-200 bg-[#fff5ce] p-4 sm:p-6">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end sm:gap-3">
+  return <div className={`${styles.comparison} space-y-6`}>
+    <form onSubmit={submit} className={`${styles.form} rounded-2xl border p-4 sm:p-6`}>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end sm:gap-3">
         {([[copy.first, "a", tagA, setTagA, fieldA], [copy.second, "b", tagB, setTagB, fieldB]] as const).map(([label, name, value, setter, field]) =>
           <label key={name} className="block min-w-0">
-            <span className="mb-2 block text-sm font-bold text-slate-700">{label}</span>
+            <span className="mb-2 block text-sm font-bold">{label}</span>
             {/* The names match the shared-link parameters, so submitting before the scripts load opens the same comparison. */}
             <input ref={field} name={name} aria-label={label} value={value} onChange={e => setter(e.target.value)}
               placeholder="#9C82J8YPP" maxLength={16} autoCapitalize="characters" autoComplete="off" autoCorrect="off" enterKeyHint="search" spellCheck={false}
-              className="min-h-12 w-full rounded-lg border border-[#d5cba4] bg-white px-3 text-base font-semibold focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200" />
+              className={`${styles.field} min-h-12 w-full rounded-lg border px-3 text-base font-semibold`} />
           </label>)}
         <div className="col-span-2 min-w-0 sm:col-span-1">
           <CommunityFormActions>
-            <button type="submit" disabled={busy}
-              className="min-h-12 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white [overflow-wrap:anywhere] hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60 sm:px-6">
+            <button type="submit" aria-disabled={busy}
+              className={`${styles.submit} min-h-12 w-full rounded-lg px-4 py-2 text-sm font-bold sm:px-6`}>
               {busy ? copy.busy : copy.action}
             </button>
           </CommunityFormActions>
         </div>
       </div>
-      {error ? <p role="alert" className="mt-3 text-sm font-bold text-rose-700">{error}</p> : null}
+      {error ? <p role="alert" className={`${styles.error} mt-3 text-sm font-bold`}>{error}</p> : null}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-3xl text-xs leading-5 text-[#6e6240]">{copy.caveat}</p>
+        <p className="max-w-3xl text-xs leading-5 text-[var(--theme-muted-text)]">{copy.caveat}</p>
         {a && b ? <button type="button" onClick={() => void share()}
-          className="min-h-11 rounded-lg border border-blue-200 bg-blue-50 px-3 text-xs font-black text-blue-800 hover:bg-blue-100">
+          className={`${styles.share} min-h-11 rounded-lg border px-3 text-xs font-black`}>
           {copied ? copy.copied : copy.share}
         </button> : null}
       </div>
     </form>
+    <p role="status" className="sr-only">{busy ? copy.busy : ""}</p>
     {left.state === "idle" && right.state === "idle" ?
       <p className="py-5 text-center text-sm text-slate-500">{copy.intro}</p> :
       <div className="grid grid-cols-2 gap-2 sm:gap-4">
@@ -197,7 +199,7 @@ export default function PlayerComparison({ locale = "ko", initialA = "", initial
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)_minmax(70px,0.9fr)_minmax(70px,0.9fr)] gap-2 rounded-lg bg-slate-50 px-3 py-3 text-center text-xs font-bold sm:grid-cols-3 sm:px-5">
           <span aria-hidden="true" />
           <span className="text-blue-700">A</span>
-          <span className="text-rose-700">B</span>
+          <span className={styles.sideB}>B</span>
         </div>
         <div className="divide-y divide-slate-100">
           {fields.map(([label, leftVal, rightVal]) => {
@@ -208,12 +210,12 @@ export default function PlayerComparison({ locale = "ko", initialA = "", initial
               <div className="grid grid-cols-[minmax(0,1fr)_minmax(70px,0.9fr)_minmax(70px,0.9fr)] items-center gap-2 px-3 py-3 text-sm sm:grid-cols-3 sm:px-5">
                 <span className="text-xs font-bold leading-5 text-slate-600 sm:text-sm">{label}</span>
                 <strong className={"min-w-0 text-center tabular-nums " + (win === "a" ? "text-blue-700" : "text-slate-900")}>{display(leftVal)}</strong>
-                <strong className={"min-w-0 text-center tabular-nums " + (win === "b" ? "text-rose-700" : "text-slate-900")}>{display(rightVal)}</strong>
+                <strong className={"min-w-0 text-center tabular-nums " + (win === "b" ? styles.sideB : "text-slate-900")}>{display(rightVal)}</strong>
               </div>
               {label === copy.trophy ? <div className="grid grid-cols-[minmax(0,1fr)_minmax(70px,0.9fr)_minmax(70px,0.9fr)] items-center gap-2 px-3 pb-3 text-xs font-bold tabular-nums sm:grid-cols-3 sm:px-5">
                 <span className="text-slate-600">{copy.trophyGap}</span>
                 {[trophyGap, -trophyGap].map((gap, index) => <span key={index}
-                  className={"text-center " + (gap > 0 ? "text-emerald-700" : gap < 0 ? "text-rose-700" : "text-slate-600")}>
+                  className={"text-center " + (gap > 0 ? styles.gain : gap < 0 ? styles.sideB : "text-slate-600")}>
                   {gap === 0 ? copy.trophyTie : signedTrophies.format(gap)}
                 </span>)}
               </div> : null}
@@ -248,10 +250,10 @@ function ProfileCard({ result, tag, side, locale, copy }: {
   result: Result; tag: string; side: "A" | "B"; locale: Locale; copy: ReturnType<typeof getComparisonMessages>;
 }) {
   const label = copy.playerLabel.replace("{side}", side);
-  return <section aria-label={label} className={`min-w-0 rounded-xl border-t-4 p-3 sm:p-5 ${side === "A" ? "border-blue-600 bg-blue-50" : "border-rose-500 bg-rose-50"}`}>
-    <p className={`mb-3 text-xs font-bold ${side === "A" ? "text-blue-700" : "text-rose-700"}`}>{label}</p>
-    {result.state === "loading" ? <div role="status" className="h-20 animate-pulse rounded-lg bg-slate-100"><span className="sr-only">{copy.busy}</span></div> : null}
-    {result.state === "error" ? <p role="alert" className="text-sm font-bold text-rose-700">
+  return <section aria-label={label} className={`${styles.profile} min-w-0 rounded-xl border-t-4 p-3 sm:p-5 ${side === "A" ? styles.profileA : styles.profileB}`}>
+    <p className={`mb-3 text-xs font-bold ${side === "A" ? "text-blue-700" : styles.sideB}`}>{label}</p>
+    {result.state === "loading" ? <div aria-hidden="true" className="h-20 rounded-lg bg-slate-100 motion-safe:animate-pulse" /> : null}
+    {result.state === "error" ? <p role="alert" className={`${styles.error} text-sm font-bold`}>
       {copy.failed} {result.code ? "(" + result.code + ")" : ""}
     </p> : null}
     {result.state === "ready" ? <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
@@ -260,13 +262,13 @@ function ProfileCard({ result, tag, side, locale, copy }: {
         <div aria-hidden="true" className="flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 font-black">{side}</div>}
       <div className="min-w-0">
         <h3 className="text-base font-black [overflow-wrap:anywhere] sm:text-lg">{result.player.name}</h3>
-        <p className="truncate text-xs font-bold text-slate-500">{result.player.tag || "#" + tag}</p>
+        <p className="text-xs font-bold text-[var(--theme-muted-text)]">{result.player.tag || "#" + tag}</p>
         <p className="mt-1 inline-flex items-center gap-1 text-sm font-black text-blue-800">
           <StatSymbol kind="trophy" size={16}/>
           {result.player.trophies.toLocaleString(numberLocales[locale])}
         </p>
         {result.player.dataFreshness?.status === "stale" ?
-          <p className="text-xs font-bold text-amber-700">{copy.freshnessStale}</p> : null}
+          <p className="text-xs font-bold text-[var(--theme-warning-text)]">{copy.freshnessStale}</p> : null}
       </div>
     </div> : null}
   </section>;

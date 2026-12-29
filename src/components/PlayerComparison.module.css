@@ -1,0 +1,99 @@
+.comparison {
+  color: var(--theme-text);
+  overflow-wrap: anywhere;
+}
+
+.comparison:lang(ko) {
+  word-break: keep-all;
+}
+
+.form {
+  border-color: #e7c75f;
+  background: #fff5ce;
+}
+
+.field {
+  border-color: var(--theme-control-border);
+  background: var(--theme-surface);
+  color: var(--theme-text);
+}
+
+.field::placeholder {
+  color: var(--theme-muted-text);
+  opacity: 1;
+}
+
+.submit {
+  background: var(--theme-accent-fill);
+  color: var(--theme-accent-text);
+}
+
+.submit:not([aria-disabled="true"]):hover {
+  background: var(--theme-accent-hover);
+}
+
+.submit[aria-disabled="true"] {
+  cursor: wait;
+}
+
+.share {
+  border-color: var(--theme-control-border);
+  background: var(--theme-surface);
+  color: var(--theme-accent);
+}
+
+.field:focus-visible,
+.submit:focus-visible,
+.share:focus-visible {
+  outline: 2px solid var(--theme-accent);
+  outline-offset: 2px;
+}
+
+.error {
+  color: var(--theme-error-text);
+}
+
+.profile {
+  color: var(--theme-text);
+}
+
+.profileA {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.profileB {
+  border-color: #f43f5e;
+  background: #fff1f2;
+}
+
+.sideB {
+  color: #a21845;
+}
+
+.gain {
+  color: #006342;
+}
+
+:global(html[data-theme="dark"]) .form {
+  border-color: #85683c;
+  background: #30251e;
+}
+
+:global(html[data-theme="dark"]) .profileA {
+  border-color: #84a7ff;
+  background: #232844;
+}
+
+:global(html[data-theme="dark"]) .profileB {
+  border-color: #f58eab;
+  background: #3a2238;
+}
+
+:global(html[data-theme="dark"]) .sideB {
+  color: #ffadc6;
+}
+
+:global(html[data-theme="dark"]) .gain {
+  color: #8ce2b4;
+}

@@ -43,13 +43,13 @@ export default function PlayerProfile({
     ko: { recent: "최근 전투 승률", missing: "최근 전투 없음", stats: "프로필 통계", tag: "플레이어 태그", recentCount: "전투 표본" },
     en: { recent: "Recent win rate", missing: "No recent battles", stats: "Profile stats", tag: "Player tag", recentCount: "Battles sampled" },
     ja: { recent: "最近の勝率", missing: "最近のバトルなし", stats: "プロフィール統計", tag: "プレイヤータグ", recentCount: "集計バトル" },
-    "pt-br": { recent: "Vitórias recentes", missing: "Sem batalhas recentes", stats: "Estatísticas do perfil", tag: "Tag do jogador", recentCount: "Batalhas analisadas" },
-    es: { recent: "Victorias recientes", missing: "Sin batallas recientes", stats: "Estadísticas del perfil", tag: "Etiqueta del jugador", recentCount: "Batallas analizadas" },
+    "pt-br": { recent: "Taxa de vitórias recente", missing: "Sem batalhas recentes", stats: "Estatísticas do perfil", tag: "Tag do jogador", recentCount: "Batalhas analisadas" },
+    es: { recent: "Tasa de victorias reciente", missing: "Sin batallas recientes", stats: "Estadísticas del perfil", tag: "Etiqueta del jugador", recentCount: "Batallas analizadas" },
     tr: { recent: "Son galibiyet oranı", missing: "Son savaş yok", stats: "Profil istatistikleri", tag: "Oyuncu etiketi", recentCount: "İncelenen savaşlar" },
-    de: { recent: "Letzte Siegquote", missing: "Keine letzten Kämpfe", stats: "Profilstatistiken", tag: "Spielertag", recentCount: "Ausgewertete Kämpfe" },
-    fr: { recent: "Victoires récentes", missing: "Aucun combat récent", stats: "Statistiques du profil", tag: "Tag du joueur", recentCount: "Combats analysés" },
-    it: { recent: "Vittorie recenti", missing: "Nessuna battaglia recente", stats: "Statistiche del profilo", tag: "Tag giocatore", recentCount: "Battaglie analizzate" },
-    ru: { recent: "Победы за последние бои", missing: "Нет недавних боёв", stats: "Показатели профиля", tag: "Тег игрока", recentCount: "Учтено боёв" },
+    de: { recent: "Siegquote der letzten Kämpfe", missing: "Keine aktuellen Kämpfe", stats: "Profilstatistiken", tag: "Spielertag", recentCount: "Ausgewertete Kämpfe" },
+    fr: { recent: "Taux de victoire récent", missing: "Aucun combat récent", stats: "Statistiques du profil", tag: "Tag du joueur", recentCount: "Combats analysés" },
+    it: { recent: "Tasso di vittorie recente", missing: "Nessuna battaglia recente", stats: "Statistiche del profilo", tag: "Tag giocatore", recentCount: "Battaglie analizzate" },
+    ru: { recent: "Доля побед в последних боях", missing: "Нет недавних боёв", stats: "Показатели профиля", tag: "Тег игрока", recentCount: "Учтено боёв" },
   }[locale];
   return (
     <section className="w-full overflow-hidden border-b border-slate-200 bg-white" aria-label={copy.profileIcon}>

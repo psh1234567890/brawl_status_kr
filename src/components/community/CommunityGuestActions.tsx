@@ -3,8 +3,10 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { communityGuestError, getCommunityGuestMessages } from "../../i18n/communityGuestMessages";
 import { getCommunityMessages } from "../../i18n/communityMessages";
-import type { Locale } from "../../i18n/config";
+import { localizedHref, type Locale } from "../../i18n/config";
+import { supportMessages } from "../../i18n/supportMessages";
 import type { CommunityKind, CommunityStatus } from "../../utils/community";
+import supportStyles from "../SupportPresentation.module.css";
 import styles from "./CommunityGuest.module.css";
 
 const reasons = ["spam", "abuse", "privacy", "other"] as const;
@@ -143,7 +145,12 @@ function ReportDialog({ locale, id, kind, onReport }: {
               {reasons.map(reason => <option key={reason} value={reason}>{copy[reason]}</option>)}
             </select>
           </label>
-          {error && <p role="alert" className={styles.error}>{communityGuestError(locale, error, true)}</p>}
+          {error && <>
+            <p role="alert" className={styles.error}>{communityGuestError(locale, error, true)}</p>
+            <a className={supportStyles.link} href={localizedHref(locale, "/contact") + "#report"}>
+              {supportMessages[locale].reportHelp}
+            </a>
+          </>}
           <div className={styles.actions}>
             <button type="submit" className={styles.primary} disabled={busy}>{copy.report}</button>
             <button type="button" onClick={() => dialog.current?.close()} disabled={busy}>{copy.cancel}</button>

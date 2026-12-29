@@ -150,7 +150,7 @@ export default function OwnedBrawlerRecommendations({
   }
 
   return (
-    <section aria-label={copy.title} className={`${styles.section} mb-6 rounded-xl border border-blue-100 bg-blue-50/60 p-4 sm:p-5`}>
+    <section aria-label={copy.title} className={`${styles.section} mb-6 rounded-xl border p-4 sm:p-5`}>
       <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-black text-blue-950 sm:text-lg">{copy.title}</h3>
@@ -163,13 +163,13 @@ export default function OwnedBrawlerRecommendations({
             </div>
           ) : null}
         </div>
-        <p className="text-xs font-bold leading-5 text-blue-700/70 sm:text-sm">
+        <p className="text-xs font-bold leading-5 text-[color:var(--theme-muted-text)] sm:text-sm">
           {copy.description}
         </p>
       </div>
 
       {player?.dataFreshness?.status === "stale" ? (
-        <p role="status" className="mt-3 text-sm font-bold text-amber-800">
+        <p role="status" className="mt-3 text-sm font-bold text-[color:var(--theme-warning-text)]">
           {getComponentMessages(locale).searchErrors.staleNotice}
         </p>
       ) : null}
@@ -191,7 +191,7 @@ export default function OwnedBrawlerRecommendations({
           <p className="text-sm font-bold text-slate-600">{copy.noPlayer}</p>
           <Link
             href={localizedHref(locale, "/")}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-black text-white hover:bg-blue-700"
+            className="inline-flex min-h-11 items-center rounded-lg bg-blue-600 px-4 py-2 text-xs font-black text-white hover:bg-blue-700"
           >
             {copy.searchPlayer}
           </Link>
@@ -218,7 +218,7 @@ export default function OwnedBrawlerRecommendations({
                 className={styles.cardLink}
               >
                 <div className="flex items-center gap-3">
-                  <span className="text-sm font-black text-blue-300">#{index + 1}</span>
+                  <span className="text-sm font-black text-[color:var(--theme-muted-text)]">#{index + 1}</span>
                   <BrawlImage
                     src={"https://cdn.brawlify.com/brawlers/borders/" + (stat.id ?? owned.id) + ".png"}
                     alt={displayName}
@@ -229,7 +229,7 @@ export default function OwnedBrawlerRecommendations({
                     fallbackText={displayName.slice(0, 1)}
                   />
                   <div className="min-w-0">
-                    <p className="break-words text-sm font-black text-slate-900">{displayName}</p>
+                    <p className="break-words text-sm font-black text-[color:var(--theme-text)]">{displayName}</p>
                     <p className="text-xs font-bold text-blue-600">
                       {copy.score} {stat.score.toLocaleString(numberLocales[locale])}
                     </p>

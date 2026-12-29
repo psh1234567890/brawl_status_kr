@@ -35,8 +35,8 @@ const ko: typeof en = {
   description: "태그 두 개로 트로피, 승수, 브롤러 육성, 경쟁전 기록을 비교해요.",
   playerLabel: "플레이어 {side}", trophyGap: "차이", trophyTie: "동률",
   first: "플레이어 A 태그", second: "플레이어 B 태그", action: "비교하기", busy: "비교 중…",
-  invalid: "서로 다른 올바른 플레이어 태그 두 개를 입력해 줘.", failed: "프로필을 불러오지 못했어.",
-  retry: "다시 비교", share: "비교 링크 복사", copied: "링크 복사 완료", copyFailed: "링크를 복사하지 못했어.",
+  invalid: "서로 다른 플레이어 태그를 올바르게 입력해 주세요.", failed: "프로필을 불러오지 못했어요.",
+  retry: "다시 비교", share: "비교 링크 복사", copied: "링크 복사 완료", copyFailed: "링크를 복사하지 못했어요.",
   intro: "비교할 태그 두 개를 입력해요.", stats: "프로필 비교",
   trophy: "현재 트로피", peak: "최고 트로피", victory3: "3대3 승리", solo: "솔로 승리",
   duo: "듀오 승리", owned: "보유 브롤러", max: "11레벨 브롤러",
@@ -44,8 +44,8 @@ const ko: typeof en = {
   gadget: "보유 가젯", star: "보유 스타파워", hyper: "보유 하이퍼차지",
   ranked: "현재 경쟁전", rankedHighest: "역대 최고 경쟁전",
   noRanked: "기록 없음", top: "트로피 상위 브롤러",
-  caveat: "승수는 누적 기록이므로 많다고 실력이 더 뛰어나다는 뜻은 아니야. 파워 강화 진행률은 보유 브롤러 기준이고, 상대 전적·맞대결 승률을 의미하지 않아.",
-  freshnessStale: "캐시된 프로필 (최신 정보가 아닐 수 있음)", tag: "태그", notAvailable: "—",
+  caveat: "승리 횟수는 누적 기록이며 실력이나 맞대결 승률을 나타내지 않아요. 강화 진행률은 보유한 브롤러만 기준으로 계산해요.",
+  freshnessStale: "이전에 저장한 프로필이에요. 최신 기록과 다를 수 있어요.", tag: "태그", notAvailable: "—",
 };
 const ja: typeof en = {
   title: "プレイヤー比較", eyebrow: "プレイヤー VS プレイヤー",

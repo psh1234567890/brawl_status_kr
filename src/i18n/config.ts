@@ -96,6 +96,7 @@ export const localizedCorePaths = new Set([
   "/privacy",
   "/terms",
   "/contact",
+  "/updates",
 ]);
 
 const localizedDynamicPrefixes = ["/maps/", "/brawlers/", "/gamemodes/", "/community/"] as const;

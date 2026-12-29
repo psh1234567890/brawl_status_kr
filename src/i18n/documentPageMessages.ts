@@ -3,6 +3,7 @@ import { searchTagNoticeMessages } from "./searchTagNoticeMessages";
 import { engagementPrivacyMessages, engagementPrivacyTitles } from "./engagementPrivacyMessages";
 import { productPrivacyMessages } from "./productPrivacyMessages";
 import { privacyRevisionMessages } from "./privacyRevisionMessages";
+import { supportMessages } from "./supportMessages";
 import { privacyComplianceMessages } from "./privacyComplianceMessages";
 import { getCompetitiveMessages } from "./minigames/competitiveMessages";
 import launchPolicy from "../../docs/ACCOUNT_LAUNCH_POLICY.json";
@@ -13,6 +14,7 @@ type DocumentBlock =
   | Readonly<{ type: "action"; action: "githubIssues"; label: string }>;
 
 type DocumentSection = Readonly<{
+  id?: "email" | "report" | "requests";
   title: string;
   blocks: readonly DocumentBlock[];
 }>;
@@ -322,7 +324,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
               type: "list",
               items: [
                 "문제가 발생한 페이지 주소",
-                "검색한 플레이어 태그",
+                "문제가 발생하기 직전에 한 작업",
                 "오류 메시지 또는 화면 캡처",
                 "사용한 기기와 브라우저 종류",
               ],
@@ -614,7 +616,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
               type: "list",
               items: [
                 "URL of the page where the problem occurred",
-                "Player tag you searched",
+                "What you did just before the issue occurred",
                 "Error message or screenshot",
                 "Device and browser you used",
               ],
@@ -906,7 +908,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
               type: "list",
               items: [
                 "問題が発生したページのURL",
-                "検索したプレイヤータグ",
+                "問題が発生する直前に行った操作",
                 "エラーメッセージまたはスクリーンショット",
                 "使用した端末とブラウザの種類",
               ],
@@ -1198,7 +1200,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
               type: "list",
               items: [
                 "URL da página onde ocorreu o problema",
-                "Tag do jogador pesquisada",
+                "O que você fez antes do problema",
                 "Mensagem de erro ou captura de tela",
                 "Dispositivo e navegador utilizados",
               ],
@@ -1490,7 +1492,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
               type: "list",
               items: [
                 "URL de la página donde ocurrió el problema",
-                "Etiqueta de jugador buscada",
+                "Qué hiciste justo antes del problema",
                 "Mensaje de error o captura de pantalla",
                 "Dispositivo y navegador utilizados",
               ],
@@ -1782,7 +1784,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
               type: "list",
               items: [
                 "Sorunun oluştuğu sayfanın adresi",
-                "Aradığınız oyuncu etiketi",
+                "Sorundan hemen önce yaptığınız işlem",
                 "Hata mesajı veya ekran görüntüsü",
                 "Kullandığınız cihaz ve tarayıcı türü",
               ],
@@ -2074,7 +2076,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
               type: "list",
               items: [
                 "Adresse der Seite, auf der das Problem auftrat",
-                "Gesuchter Spieler-Tag",
+                "Deine Schritte unmittelbar vor dem Problem",
                 "Fehlermeldung oder Screenshot",
                 "Verwendetes Gerät und verwendeter Browser",
               ],
@@ -2366,7 +2368,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
               type: "list",
               items: [
                 "Adresse de la page où le problème s'est produit",
-                "Tag joueur recherché",
+                "Les étapes qui ont précédé le problème",
                 "Message d'erreur ou capture d'écran",
                 "Appareil et navigateur utilisés",
               ],
@@ -2658,7 +2660,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
               type: "list",
               items: [
                 "Indirizzo della pagina in cui si è verificato il problema",
-                "Tag giocatore cercato",
+                "Cosa hai fatto subito prima del problema",
                 "Messaggio di errore o schermata",
                 "Dispositivo e browser utilizzati",
               ],
@@ -2950,7 +2952,7 @@ export const documentPageMessages: Record<Locale, DocumentPageMessages> = {
               type: "list",
               items: [
                 "Адрес страницы, где возникла проблема",
-                "Тег игрока, который вы искали",
+                "Что вы делали перед возникновением проблемы",
                 "Сообщение об ошибке или снимок экрана",
                 "Используемые устройство и браузер",
               ],
@@ -3201,6 +3203,7 @@ export function getDocumentPageMessages(locale: Locale) {
   const revision = privacyRevisionMessages[locale];
   const compliance = privacyComplianceMessages[locale];
   const complianceNotice: DocumentSection = {
+    id: "requests",
     title: compliance.title,
     blocks: [compliance.rights, compliance.auth, compliance.providers].map(text => ({ type: "paragraph" as const, text })),
   };
@@ -3208,8 +3211,16 @@ export function getDocumentPageMessages(locale: Locale) {
     title: revision.securityTitle,
     blocks: [{ type: "paragraph", text: revision.security }],
   };
+  const support = supportMessages[locale];
+  const [contactAddress, ...contactTips] = content.contact.sections;
+  const contactSections: DocumentSection[] = [
+    { ...contactAddress, id: "email", blocks: [...contactAddress.blocks, { type: "paragraph", text: support.safety }] },
+    { id: "report", title: support.report, blocks: [{ type: "paragraph", text: support.steps }] },
+    ...contactTips,
+  ];
   return {
     ...content,
+    contact: { ...content.contact, sections: contactSections },
     privacy: {
       ...content.privacy,
       sections: [...content.privacy.sections, securityNotice, complianceNotice, usagePrivacyNotice[locale], searchTagPrivacyNotice[locale], competitivePrivacyNotice[locale], {

@@ -1,10 +1,38 @@
 import { describe, expect, it } from "vitest";
 import { locales } from "./config";
+import { publishedUpdates } from "./publishedUpdates";
+import { supportMessages } from "./supportMessages";
+import { getCommunityGuestMessages } from "./communityGuestMessages";
 import { getDocumentPageMessages } from "./documentPageMessages";
 import { privacyRevisionMessages } from "./privacyRevisionMessages";
 import { privacyComplianceMessages, privacyReportLabels } from "./privacyComplianceMessages";
 
 describe("document page messages", () => {
+  it("links stable contact and privacy sections and names the actual report action in each language", () => {
+    for (const locale of locales) {
+      const { contact, privacy } = getDocumentPageMessages(locale);
+      expect(contact.sections.map(section => section.id).filter(Boolean)).toEqual(["email", "report"]);
+      expect(contact.sections[0].blocks).toContainEqual({ type: "paragraph", text: "{email}" });
+      expect(supportMessages[locale].steps).toContain(getCommunityGuestMessages(locale).report);
+      expect(privacy.sections.filter(section => "id" in section && section.id === "requests"))
+        .toEqual([expect.objectContaining({ title: privacyComplianceMessages[locale].title })]);
+    }
+  });
+
+  it("keeps public release dates unique, newest first and translated", () => {
+    const dates = publishedUpdates.map(item => item.date);
+    expect(dates.length).toBeGreaterThan(0);
+    expect(dates).toEqual([...new Set(dates)].sort().reverse());
+    for (const { date, changes } of publishedUpdates) {
+      expect(new Date(date).toISOString().slice(0, 10)).toBe(date);
+      expect(changes.ko.length).toBeGreaterThan(0);
+      for (const locale of locales) {
+        expect(changes[locale]).toHaveLength(changes.ko.length);
+        expect(changes[locale].every(text => text.trim().length > 0)).toBe(true);
+      }
+    }
+  });
+
   it("exposes privacy requests, Google data minimization, and operational processing in every locale", () => {
     for (const locale of locales) {
       const notice = privacyComplianceMessages[locale];

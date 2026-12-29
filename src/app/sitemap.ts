@@ -35,6 +35,7 @@ const localizedStaticConfig: Array<
   ["/privacy", "yearly", 0.4],
   ["/terms", "yearly", 0.4],
   ["/contact", "yearly", 0.4],
+  ["/updates", "monthly", 0.5],
 ];
 
 const staticRoutes: SitemapEntry[] = localizedStaticConfig.map(

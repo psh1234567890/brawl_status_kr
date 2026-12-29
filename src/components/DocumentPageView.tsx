@@ -6,6 +6,9 @@ import {
   getDocumentPageMessages,
   type DocumentPageMessages,
 } from "../i18n/documentPageMessages";
+import { privacyReportLabels } from "../i18n/privacyComplianceMessages";
+import { supportMessages } from "../i18n/supportMessages";
+import { updateLabels } from "../i18n/updateLabels";
 import AnalyticsOptOutControl from "./AnalyticsOptOutControl";
 import LanguageSwitcher from "./LanguageSwitcher";
 import PortalLayout from "./PortalLayout";
@@ -27,7 +30,7 @@ export function DocumentArticlePage({
   locale: Locale;
   pageKey: Exclude<DocumentKey, "methodology">;
 }) {
-  const copy = getDocumentPageMessages(locale)[pageKey];
+  const copy: PageCopy = getDocumentPageMessages(locale)[pageKey];
   const accountPolicy = accountPolicyMessages[locale];
 
   return (
@@ -51,6 +54,20 @@ export function DocumentArticlePage({
           <p className="mt-4 font-semibold leading-7 text-gray-700">{copy.intro}</p>
         ) : null}
 
+        {pageKey === "contact" && (
+          <nav aria-label={copy.title} className="mt-3 flex flex-wrap gap-x-4 font-bold text-indigo-700 underline">
+            <Link href="#report" prefetch={false} className="inline-flex min-h-11 items-center">
+              {supportMessages[locale].report}
+            </Link>
+            <Link href={localizedHref(locale, "/privacy") + "#requests"} prefetch={false} className="inline-flex min-h-11 items-center">
+              {privacyReportLabels[locale]}
+            </Link>
+            <Link href={localizedHref(locale, "/updates")} prefetch={false} className="inline-flex min-h-11 items-center">
+              {updateLabels[locale]}
+            </Link>
+          </nav>
+        )}
+
         {pageKey === "privacy" ? (
           <section className="mt-8 rounded-2xl border border-indigo-100 bg-indigo-50 p-5">
             <h2 className="text-xl font-black text-indigo-900">{accountPolicy.privacyTitle}</h2>
@@ -64,11 +81,13 @@ export function DocumentArticlePage({
         {copy.sections.map((section, index) => {
           const highlighted =
             (pageKey === "about" && index === copy.sections.length - 1) ||
-            (pageKey === "contact" && index === 0);
+            section.id === "email";
 
           return (
             <section
               key={`${section.title}-${index}`}
+              id={section.id}
+              tabIndex={section.id ? -1 : undefined}
               className={
                 highlighted
                   ? "mt-8 rounded-2xl border border-indigo-100 bg-indigo-50 p-5"
@@ -77,6 +96,12 @@ export function DocumentArticlePage({
             >
               <h2 className="text-xl font-black text-indigo-900">{section.title}</h2>
               <DocumentBlocks blocks={section.blocks} />
+              {section.id === "requests" && (
+                <Link href={localizedHref(locale, "/contact") + "#report"} prefetch={false}
+                  className="mt-2 inline-flex min-h-11 items-center font-bold text-indigo-700 underline">
+                  {supportMessages[locale].report}
+                </Link>
+              )}
             </section>
           );
         })}
@@ -190,7 +215,7 @@ function renderEmailPlaceholder(text: string): ReactNode {
       {before}
       <a
         href={`mailto:${contactEmail}`}
-        className="font-black text-indigo-700 hover:underline"
+        className="inline-block min-h-11 max-w-full py-2 font-black text-indigo-700 underline"
       >
         {contactEmail}
       </a>

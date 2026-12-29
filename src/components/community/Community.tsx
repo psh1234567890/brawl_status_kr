@@ -74,7 +74,7 @@ export function useCommunityRead<T>(url: string | null, scope: string, expectedU
 export function CommunityRules({ locale }: { locale: Locale }) {
   const copy = getCommunityMessages(locale);
   return <div className={styles.rules}>
-    <Link className={styles.reportLink} prefetch={false} href={localizedHref(locale, "/privacy")}>{privacyReportLabels[locale]}</Link>
+    <Link className={styles.reportLink} prefetch={false} href={localizedHref(locale, "/privacy") + "#requests"}>{privacyReportLabels[locale]}</Link>
     <details><summary>{copy.rulesTitle}</summary><p>{copy.rulesBody}</p><p>{copy.publicNotice}</p><p>{copy.privacy}</p></details>
   </div>;
 }
@@ -310,7 +310,7 @@ export function GuestEditor({ locale, form, onSaved, onCancel, catalog, onMissin
   }
   return <>
     <GuestForm {...form} locale={locale} busy={false} error={error} onSubmit={submit} onCancel={onCancel} />
-    <Link className={styles.reportLink} prefetch={false} href={localizedHref(locale, "/privacy")}>{privacyReportLabels[locale]}</Link>
+    <Link className={styles.reportLink} prefetch={false} href={localizedHref(locale, "/privacy") + "#requests"}>{privacyReportLabels[locale]}</Link>
   </>;
 }
 

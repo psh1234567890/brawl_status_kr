@@ -57,7 +57,8 @@ test("privacy rights and community report link are visible without the heavy bod
   await page.evaluate(() => document.fonts.ready);
   expect(fontRequests.some(url => url.includes("PretendardVariable.woff2"))).toBe(false);
   await page.getByRole("link", { name: "개인정보·권리침해 신고 및 삭제 요청", exact: true }).click();
-  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page).toHaveURL(/\/privacy#requests$/);
+  await expect(page.locator("#requests")).toBeInViewport();
   await expect(page.getByRole("heading", { name: "개인정보 권리 행사 및 처리 안내", exact: true })).toBeVisible();
   await expect(page.getByText(/1833-6972/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

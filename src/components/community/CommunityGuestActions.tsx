@@ -3,8 +3,10 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { communityGuestError, getCommunityGuestMessages } from "../../i18n/communityGuestMessages";
 import { getCommunityMessages } from "../../i18n/communityMessages";
-import type { Locale } from "../../i18n/config";
+import { localizedHref, type Locale } from "../../i18n/config";
+import { supportMessages } from "../../i18n/supportMessages";
 import type { CommunityKind, CommunityStatus } from "../../utils/community";
+import supportStyles from "../SupportPresentation.module.css";
 import styles from "./CommunityGuest.module.css";
 
 const reasons = ["spam", "abuse", "privacy", "other"] as const;
@@ -33,45 +35,29 @@ export default function CommunityGuestActions({
   const guest = entry.authorType === "guest";
   const published = entry.status === "published";
 
-  const blockButton = useRef<HTMLButtonElement>(null);
-  const restoreBlockFocus = useRef(false);
-
-  useEffect(() => {
-    if (restoreBlockFocus.current) {
-      restoreBlockFocus.current = false;
-      blockButton.current?.focus();
-    }
-  }, [blocked]);
-
-  function changeBlock(next: boolean) {
-    restoreBlockFocus.current = true;
-    onBlockChange?.({ blocked: next });
-  }
-
-  if (guest && blocked) return (
-    <div className={styles.entry}>
-      <p role="status">{copy.blocked}</p>
-      {onBlockChange && <div className={styles.actions}>
-        <button ref={blockButton} type="button" onClick={() => changeBlock(false)}>{copy.unblock}</button>
-      </div>}
-    </div>
-  );
+  const hidden = guest && !!blocked;
+  const canToggleBlock = guest && !!onBlockChange && (hidden || published);
+  const showActions = canToggleBlock || (published && !hidden && (onReport || (guest && (onEdit || onWithdraw))));
 
   return (
     <div className={styles.entry}>
-      {!hideBadge && (guest || !published) && <div className={styles.badges}>
+      {!hidden && !hideBadge && (guest || !published) && <div className={styles.badges}>
         {guest && <span className={styles.badge}>{copy.guest}</span>}
         {!published && <span className={styles.badge}>{board[entry.status]}</span>}
       </div>}
-      {children}
-      {published && (onReport || (guest && (onEdit || onWithdraw || onBlockChange))) && (
+      {hidden ? <p role="status">{copy.blocked}</p> : children}
+      {showActions && (
         <div className={styles.actions}>
-          {guest && onEdit && <button type="button" onClick={onEdit}>{copy.edit}</button>}
-          {guest && onWithdraw && <button type="button" onClick={onWithdraw}>{board.withdraw}</button>}
-          {onReport && <ReportDialog key={entry.kind + ":" + entry.id} locale={locale} id={entry.id}
+          {!hidden && guest && onEdit && <button type="button" onClick={onEdit}>{copy.edit}</button>}
+          {!hidden && guest && onWithdraw && <button type="button" onClick={onWithdraw}>{board.withdraw}</button>}
+          {!hidden && onReport && <ReportDialog key={entry.kind + ":" + entry.id} locale={locale} id={entry.id}
             kind={entry.kind} onReport={onReport} />}
-          {guest && onBlockChange && <button ref={blockButton} type="button" onClick={() => changeBlock(true)}>
-            {copy.block}
+          {/* Keep the focused button mounted when the entry disappears. */}
+          {canToggleBlock && <button type="button" onClick={event => {
+            event.currentTarget.focus();
+            onBlockChange({ blocked: !hidden });
+          }}>
+            {hidden ? copy.unblock : copy.block}
           </button>}
         </div>
       )}
@@ -143,7 +129,12 @@ function ReportDialog({ locale, id, kind, onReport }: {
               {reasons.map(reason => <option key={reason} value={reason}>{copy[reason]}</option>)}
             </select>
           </label>
-          {error && <p role="alert" className={styles.error}>{communityGuestError(locale, error, true)}</p>}
+          {error && <>
+            <p role="alert" className={styles.error}>{communityGuestError(locale, error, true)}</p>
+            <a className={supportStyles.link} href={localizedHref(locale, "/contact") + "#report"}>
+              {supportMessages[locale].reportHelp}
+            </a>
+          </>}
           <div className={styles.actions}>
             <button type="submit" className={styles.primary} disabled={busy}>{copy.report}</button>
             <button type="button" onClick={() => dialog.current?.close()} disabled={busy}>{copy.cancel}</button>

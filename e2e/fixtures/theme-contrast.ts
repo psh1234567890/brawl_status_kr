@@ -1,7 +1,7 @@
 export function readContrast(element: Element) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
-  const context = canvas.getContext("2d")!;
+  const context = canvas.getContext("2d", { willReadFrequently: true })!;
   function luminance(color: string) {
     context.clearRect(0, 0, 1, 1);
     context.fillStyle = color;

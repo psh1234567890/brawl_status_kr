@@ -6,12 +6,11 @@ import {
   getDocumentPageMessages,
   type DocumentPageMessages,
 } from "../i18n/documentPageMessages";
-import { privacyReportLabels } from "../i18n/privacyComplianceMessages";
-import { supportMessages } from "../i18n/supportMessages";
-import { updateLabels } from "../i18n/updateLabels";
 import AnalyticsOptOutControl from "./AnalyticsOptOutControl";
 import LanguageSwitcher from "./LanguageSwitcher";
 import PortalLayout from "./PortalLayout";
+import { ContactGuide, PrivacyRequestPanel } from "./SupportPresentation";
+import supportStyles from "./SupportPresentation.module.css";
 import { getCommunityMessages } from "../i18n/communityMessages";
 
 // Switch only after the domain inbox and outbound identity have been verified.
@@ -34,7 +33,7 @@ export function DocumentArticlePage({
   const accountPolicy = accountPolicyMessages[locale];
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 px-4 py-10 text-gray-800">
+    <main className={"min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 px-4 py-10 text-gray-800" + (pageKey === "contact" ? " " + supportStyles.contactShell : "")}>
       <article className="mx-auto min-w-0 max-w-3xl rounded-3xl bg-white p-6 shadow-xl [overflow-wrap:anywhere] sm:p-10">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
@@ -50,23 +49,9 @@ export function DocumentArticlePage({
         {copy.effectiveDate ? (
           <p className="mt-3 text-sm font-bold text-gray-500">{copy.effectiveDate}</p>
         ) : null}
-        {copy.intro ? (
+        {pageKey !== "contact" && copy.intro ? (
           <p className="mt-4 font-semibold leading-7 text-gray-700">{copy.intro}</p>
         ) : null}
-
-        {pageKey === "contact" && (
-          <nav aria-label={copy.title} className="mt-3 flex flex-wrap gap-x-4 font-bold text-indigo-700 underline">
-            <Link href="#report" prefetch={false} className="inline-flex min-h-11 items-center">
-              {supportMessages[locale].report}
-            </Link>
-            <Link href={localizedHref(locale, "/privacy") + "#requests"} prefetch={false} className="inline-flex min-h-11 items-center">
-              {privacyReportLabels[locale]}
-            </Link>
-            <Link href={localizedHref(locale, "/updates")} prefetch={false} className="inline-flex min-h-11 items-center">
-              {updateLabels[locale]}
-            </Link>
-          </nav>
-        )}
 
         {pageKey === "privacy" ? (
           <section className="mt-8 rounded-2xl border border-indigo-100 bg-indigo-50 p-5">
@@ -78,10 +63,15 @@ export function DocumentArticlePage({
           </section>
         ) : null}
 
-        {copy.sections.map((section, index) => {
-          const highlighted =
-            (pageKey === "about" && index === copy.sections.length - 1) ||
-            section.id === "email";
+        {pageKey === "contact" ? (
+          <ContactArticleSections locale={locale} copy={copy} />
+        ) : copy.sections.map((section, index) => {
+          if (section.id === "requests") {
+            return <PrivacyRequestPanel key={section.id} locale={locale} title={section.title}>
+              <DocumentBlocks blocks={section.blocks} />
+            </PrivacyRequestPanel>;
+          }
+          const highlighted = pageKey === "about" && index === copy.sections.length - 1;
 
           return (
             <section
@@ -96,12 +86,6 @@ export function DocumentArticlePage({
             >
               <h2 className="text-xl font-black text-indigo-900">{section.title}</h2>
               <DocumentBlocks blocks={section.blocks} />
-              {section.id === "requests" && (
-                <Link href={localizedHref(locale, "/contact") + "#report"} prefetch={false}
-                  className="mt-2 inline-flex min-h-11 items-center font-bold text-indigo-700 underline">
-                  {supportMessages[locale].report}
-                </Link>
-              )}
             </section>
           );
         })}
@@ -132,6 +116,19 @@ export function DocumentArticlePage({
       </article>
     </main>
   );
+}
+
+function ContactArticleSections({ locale, copy }: { locale: Locale; copy: PageCopy }) {
+  const [email, report, ...tips] = copy.sections;
+  return <ContactGuide locale={locale} label={copy.title}
+    email={{ title: email.title, body: <DocumentBlocks blocks={email.blocks} /> }}
+    report={{ title: report.title, body: <DocumentBlocks blocks={report.blocks} /> }}
+  >
+    {tips.map(section => <section key={section.title} className="mt-2">
+      <h2 className="text-xl font-black text-indigo-900">{section.title}</h2>
+      <DocumentBlocks blocks={section.blocks} />
+    </section>)}
+  </ContactGuide>;
 }
 
 export function MethodologyDocumentPage({ locale }: { locale: Locale }) {

@@ -2,7 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { build } from "esbuild";
 import { getCommunityGuestMessages } from "../src/i18n/communityGuestMessages";
 import { getCommunityMessages } from "../src/i18n/communityMessages";
-import { locales, type Locale } from "../src/i18n/config";
+import { locales, localizedHref, type Locale } from "../src/i18n/config";
+import { supportMessages } from "../src/i18n/supportMessages";
 
 const origin = "https://k05.test";
 const password = "test-only-guest-password";
@@ -162,12 +163,16 @@ test("report, thread block and moderation status handle keyboard and errors", as
   const guest = page.getByRole("article", { name: "Guest entry" });
   const block = guest.getByRole("button", { name: "Block author in this thread" });
   await block.focus();
+  const toggle = await block.evaluateHandle(button => button);
   await page.keyboard.press("Enter");
   await expect(guest.getByText("Public guest content.")).toHaveCount(0);
   const unblock = guest.getByRole("button", { name: "Unblock in this thread" });
   await expect(unblock).toBeFocused();
+  expect(await unblock.evaluate((button, original) => button === original, toggle)).toBe(true);
   await page.keyboard.press("Enter");
   await expect(block).toBeFocused();
+  expect(await block.evaluate((button, original) => button === original, toggle)).toBe(true);
+  await toggle.dispose();
   await expect(guest.getByText("Public guest content.")).toBeVisible();
 
   const trigger = guest.getByRole("button", { name: "Report", exact: true });
@@ -215,5 +220,37 @@ test("all ten locales render the form and report dialog without horizontal overf
     const dialog = page.getByRole("dialog", { name: copy.report });
     await expect(dialog.getByRole("combobox", { name: copy.reason })).toBeVisible();
     expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  }
+});
+
+test("failed reports offer localized help without submitting again", async ({ page }) => {
+  for (const locale of ["ko", "en"] as const) {
+    await open(page, locale, 320);
+    const copy = getCommunityGuestMessages(locale);
+    let requests = 0;
+    const reportUrl = origin + "/report";
+    await page.route(reportUrl, route => {
+      requests++;
+      return route.fulfill({ status: 503, json: { error: "COMMUNITY_UNAVAILABLE" } });
+    });
+
+    const helpPath = localizedHref(locale, "/contact");
+    await page.route(origin + helpPath, route => route.fulfill({
+      contentType: "text/html",
+      body: '<!doctype html><main id="report"></main>',
+    }));
+    const entry = page.getByRole("article", { name: "Guest entry" });
+    await entry.getByRole("button", { name: copy.report, exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: copy.report });
+    await expect(dialog.getByRole("link")).toHaveCount(0);
+    await dialog.getByRole("button", { name: copy.report, exact: true }).click();
+    await expect(dialog.getByRole("alert")).toHaveText(copy.unavailable);
+    const link = dialog.getByRole("link", { name: supportMessages[locale].reportHelp });
+    await expect(link).toHaveAttribute("href", helpPath + "#report");
+    expect(Math.round((await link.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
+    await link.click();
+    await expect(page).toHaveURL(origin + helpPath + "#report");
+    expect(requests).toBe(1);
+    await page.unroute(reportUrl);
   }
 });

@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import Link from "../../components/AppLink";
+import PublishedUpdatesList from "../../components/PublishedUpdatesList";
 import PortalLayout from "../../components/PortalLayout";
-import { localeAlternates, localizedHref, numberLocales, type Locale } from "../../i18n/config";
-import { getMessages } from "../../i18n/messages";
-import { publishedUpdates } from "../../i18n/publishedUpdates";
+import { localeAlternates, localizedHref, type Locale } from "../../i18n/config";
 import { supportMessages } from "../../i18n/supportMessages";
 import { updateLabels } from "../../i18n/updateLabels";
 
@@ -26,23 +24,9 @@ export default function UpdatesPage() {
 }
 
 export function UpdatesPageContent({ locale }: { locale: Locale }) {
-  const format = new Intl.DateTimeFormat(numberLocales[locale], { dateStyle: "long", timeZone: "Asia/Seoul" });
   return (
     <PortalLayout locale={locale} title={updateLabels[locale]} description={supportMessages[locale].updates}>
-      {publishedUpdates.map(({ date, changes }) => (
-        <section key={date} className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 [overflow-wrap:anywhere]">
-          <h2 className="text-lg font-black">
-            <time dateTime={date}>{format.format(new Date(date + "T00:00:00+09:00"))}</time>
-          </h2>
-          <ul className="mt-3 list-disc space-y-2 pl-5 leading-7">
-            {changes[locale].map(text => <li key={text}>{text}</li>)}
-          </ul>
-        </section>
-      ))}
-      <Link prefetch={false} href={localizedHref(locale, "/contact") + "#email"}
-        className="inline-flex min-h-11 items-center font-bold text-indigo-700 underline">
-        {getMessages(locale).home.contact}
-      </Link>
+      <PublishedUpdatesList locale={locale} />
     </PortalLayout>
   );
 }

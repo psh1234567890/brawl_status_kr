@@ -131,6 +131,8 @@ jobs:
           e2e/admin-api-performance.e2e.ts e2e/admin-navigation.e2e.ts e2e/admin-usage.e2e.ts
           e2e/comparison-minigames.e2e.ts e2e/international-seo.e2e.ts e2e/support-a28.e2e.ts e2e/mobile-layout.e2e.ts
           e2e/support-presentation.e2e.ts e2e/community-guest-form.e2e.ts
+          e2e/mobile-final-k21.e2e.ts e2e/theme-integration.e2e.ts
+          e2e/repeat-search.e2e.ts e2e/admin-search-integration.e2e.ts
           e2e/privacy-analytics-optout.e2e.ts e2e/progressive-search.e2e.ts e2e/skin-fallback.e2e.ts
         env:
           CI: "1"

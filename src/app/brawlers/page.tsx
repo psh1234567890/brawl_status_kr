@@ -63,9 +63,9 @@ export async function BrawlersPageContent({ locale }: { locale: Locale }) {
       <section className="rounded-xl border border-slate-200 bg-white p-5" aria-labelledby="brawler-guide-title">
         <h2 id="brawler-guide-title" className="text-lg font-black">{guide.title}</h2>
         <div className="mt-3 divide-y divide-slate-100">
-          {guide.questions.map(([question, answer]) => <details key={question} className="py-3">
-            <summary className="cursor-pointer text-sm font-bold text-slate-800">{question}</summary>
-            <p className="mt-2 text-sm leading-6 text-slate-600">{answer}</p>
+          {guide.questions.map(([question, answer]) => <details key={question}>
+            <summary className="min-h-11 cursor-pointer content-center rounded-sm py-2 text-sm font-bold text-slate-800 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-accent)]">{question}</summary>
+            <p className="pb-3 text-sm leading-6 text-slate-600 [overflow-wrap:anywhere]">{answer}</p>
           </details>)}
         </div>
         <div className="mt-3 flex flex-wrap gap-4 text-sm font-bold text-blue-700">

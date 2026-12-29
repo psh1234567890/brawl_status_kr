@@ -71,3 +71,15 @@ export const examples: Record<SearchCase, SearchFixture> = {
   offset: fixture(zero, mismatch(3, 3), [recentRow("FIX1", "3")]),
   missing: fixture(mismatch(2, 0), mismatch(5, 3), [recentRow("FIX1", "3")]),
 };
+
+export function adminUsageResponse(data: SearchFixture) {
+  const otherCounts = { visits: 0, gameEnds: 0 };
+  return {
+    daily: [], recentHours: [], byGame: {}, byGameToday: {}, byGameAllTime: {},
+    sampledAt: "2026-12-29T03:30:00Z",
+    ...data,
+    today: { ...otherCounts, ...data.today },
+    last7Days: { ...otherCounts, ...data.last7Days },
+    allTime: { ...otherCounts, ...data.allTime },
+  };
+}

@@ -24,8 +24,9 @@ test("stored preference sets the first frame before hydration",async ({page})=>{
 
 test("system changes, two-tab selection, reload, reduced motion and mobile menu",async ({page,context})=>{
   await page.setViewportSize({width:1280,height:800});
-  await page.emulateMedia({colorScheme:"dark",reducedMotion:"reduce"});
   await page.goto("/community");
+  // Firefox can reset the media override when a new document loads.
+  await page.emulateMedia({colorScheme:"dark",reducedMotion:"reduce"});
   const picker=page.getByRole("combobox",{name:"테마"});
   await expect(picker).toHaveValue("system");
   const html=page.locator("html");
@@ -53,8 +54,9 @@ test("system changes, two-tab selection, reload, reduced motion and mobile menu"
   await expect(html).toHaveAttribute("data-theme","dark");
   await second.close();
   await page.goto("/contact");
+  await page.emulateMedia({colorScheme:"dark"});
   await expect(page.locator("article h1")).toHaveCSS("color","rgb(200, 182, 255)");
-  await expect(page.locator("article > p").first()).toHaveCSS("color","rgb(223, 214, 240)");
+  await expect(page.locator("#email")).toHaveCSS("color","rgb(242, 238, 248)");
 });
 
 test("denied storage leaves a working session selection",async({page})=>{

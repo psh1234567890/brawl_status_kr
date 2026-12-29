@@ -22,6 +22,19 @@ export default function CommunityFormActions({ children, className }: {
     const mobile = window.matchMedia("(max-width: 760px)");
     let restingViewport = { width: window.innerWidth, height: window.innerHeight };
     let frame = 0;
+    let revealFrame = 0;
+    let revealPending = true;
+
+    const revealEditor = (editor: HTMLElement) => {
+      if (document.activeElement !== editor || slot.current?.dataset.keyboard !== "open") return;
+      const padding = 8;
+      const actionTop = actions.getBoundingClientRect().top - padding;
+      const available = actionTop - viewport.offsetTop - padding;
+      if (available <= 0) return;
+      const field = editor.getBoundingClientRect();
+      const covered = field.top + Math.min(field.height, available) - actionTop;
+      if (covered > 1) window.scrollBy({ top: Math.ceil(covered), behavior: "instant" });
+    };
 
     const sync = () => {
       const width = window.innerWidth;
@@ -39,7 +52,10 @@ export default function CommunityFormActions({ children, className }: {
       const obscured = Math.round(restingViewport.height - visible);
       const shouldPin = mobile.matches && closeToNaturalScale && obscured >= keyboardThreshold
         && (focused || keepingFocus);
+      const shouldReveal = focused && revealPending;
+      revealPending = false;
       if (!shouldPin) {
+        cancelAnimationFrame(revealFrame);
         setPlacement(null);
         return;
       }
@@ -47,6 +63,11 @@ export default function CommunityFormActions({ children, className }: {
       const barHeight = Math.ceil(actions.getBoundingClientRect().height);
       setPlacement(previous =>
         previous?.bottom === bottom && previous.height === barHeight ? previous : { bottom, height: barHeight });
+      // The browser accounts for the keyboard, but cannot reserve space for our fixed action bar.
+      if (shouldReveal) {
+        cancelAnimationFrame(revealFrame);
+        revealFrame = requestAnimationFrame(() => revealEditor(active));
+      }
     };
 
     function schedule() {
@@ -54,24 +75,30 @@ export default function CommunityFormActions({ children, className }: {
       frame = requestAnimationFrame(sync);
     }
 
+    function scheduleReveal() {
+      revealPending = true;
+      schedule();
+    }
+
     // A visual-viewport resize covers browsers that shrink only the visible area.
     // Window resize covers browsers that also shrink the layout viewport.
-    viewport.addEventListener("resize", schedule);
+    viewport.addEventListener("resize", scheduleReveal);
     viewport.addEventListener("scroll", schedule);
-    window.addEventListener("resize", schedule);
-    form.addEventListener("focusin", schedule);
+    window.addEventListener("resize", scheduleReveal);
+    form.addEventListener("focusin", scheduleReveal);
     form.addEventListener("focusout", schedule);
-    const resize = new ResizeObserver(schedule);
+    const resize = new ResizeObserver(scheduleReveal);
     resize.observe(actions);
     schedule();
 
     return () => {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(revealFrame);
       resize.disconnect();
-      viewport.removeEventListener("resize", schedule);
+      viewport.removeEventListener("resize", scheduleReveal);
       viewport.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      form.removeEventListener("focusin", schedule);
+      window.removeEventListener("resize", scheduleReveal);
+      form.removeEventListener("focusin", scheduleReveal);
       form.removeEventListener("focusout", schedule);
     };
   }, []);

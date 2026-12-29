@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { examples, type SearchCase, type SearchFixture } from "./fixtures/admin-search-panel-data";
+import { adminUsageResponse, examples, type SearchCase, type SearchFixture } from "./fixtures/admin-search-panel-data";
 
 const source = process.env.K17_A25_FIXTURE;
 const inputs: Record<SearchCase, SearchFixture> = source
@@ -14,10 +14,7 @@ for (const key of Object.keys(inputs) as SearchCase[]) {
     page.on("pageerror", e => errors.push(e.name));
     await page.route("**/api/admin/usage", route => {
       reads++;
-      return route.fulfill({json:{
-        daily:[], recentHours:[], byGame:{}, byGameToday:{}, byGameAllTime:{},
-        sampledAt:"2026-12-29T03:30:00Z", ...data,
-      }});
+      return route.fulfill({ json: adminUsageResponse(data) });
     });
     await page.setViewportSize({width:320,height:640});
     await page.goto("/admin/usage");

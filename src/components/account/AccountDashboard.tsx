@@ -168,7 +168,7 @@ export default function AccountDashboard({ locale, accountId, revision, nickname
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={copy.rankings}>
           {(["today", "week", "all"] as const).map(item => <button key={item} type="button" onClick={() => setPeriod(item)}
             aria-pressed={period === item}
-            className={`min-h-10 rounded-lg border px-3 text-xs font-black ${period === item ? "border-blue-700 bg-blue-700 text-white" : "border-slate-200 bg-white text-slate-700"}`}>{copy[item]}</button>)}
+            className={`min-h-11 max-w-full rounded-lg border px-3 py-2 text-xs font-black [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-accent)] ${period === item ? "border-blue-700 bg-blue-700 text-white" : "border-slate-200 bg-white text-slate-700"}`}>{copy[item]}</button>)}
         </div>
         <ul className="mt-3 space-y-2">
           {(["higher-lower", "release-order"] as const).map(game => {

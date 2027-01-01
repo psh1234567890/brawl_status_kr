@@ -62,6 +62,10 @@ for (const theme of ["light", "dark"]) {
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
     page.on("console", message => {
+      // Chromium builds without Web Bluetooth warn about the explicit deny rule.
+      // Assert the actual response policy below, even on those builds.
+      if (browserName === "chromium" && message.type() === "warning"
+        && message.text() === "Error with Permissions-Policy header: Unrecognized feature: 'bluetooth'.") return;
       // Firefox repairs glyph bounds in the existing brand font. Check that the face still loads below.
       if (browserName === "firefox" && message.type() === "warning"
         && message.text().includes("glyf: Glyph bbox was incorrect; adjusting")
@@ -71,7 +75,8 @@ for (const theme of ["light", "dark"]) {
     await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: themeKey, value: theme });
     for (const width of [320, 360, 390, 412, 1280]) {
       await page.setViewportSize({ width, height: width === 320 ? 568 : 800 });
-      await page.goto("/contact");
+      const contact = await page.goto("/contact");
+      expect(await contact?.headerValue("permissions-policy")).toMatch(/(?:^|,)\s*bluetooth=\(\)\s*(?:,|$)/);
       await expect(page).toHaveURL(/\/contact$/);
       await expect(page).toHaveTitle(/문의/);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);

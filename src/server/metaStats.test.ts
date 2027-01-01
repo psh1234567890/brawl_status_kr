@@ -69,7 +69,9 @@ describe("meta SQL contracts", () => {
   it("uses recent normalized team data for the map selector", () => {
     const { sql, params } = dialect.sqlToQuery(buildTeamMapsQuery());
 
-    expect(sql).toContain("SELECT DISTINCT map");
+    expect(sql).toContain("WITH RECURSIVE maps");
+    expect(sql).toContain("map > maps.map");
+    expect(sql).toContain("p.map = maps.map");
     expect(sql).toContain("FROM battle_team_participants");
     expect(sql).toContain("battle_timestamp >= now() -");
     expect(sql).not.toContain("battle_detail_json");

@@ -3,7 +3,7 @@ import { Client } from "pg";
 import { PgDialect } from "drizzle-orm/pg-core";
 
 vi.mock("../db", () => ({ db: {} }));
-import { buildMapMetaStatsQuery } from "./metaStats";
+import { buildCounterStatsQuery, buildMapMetaStatsQuery, buildTeamCompStatsQuery, buildTeamMapsQuery } from "./metaStats";
 
 const testUrl = process.env.DATA_STATUS_TEST_DATABASE_URL;
 // Same disposable local PostgreSQL used by CI's data-status integration tests.
@@ -49,7 +49,7 @@ describe.skipIf(!testUrl)("map meta pre-aggregation on disposable PostgreSQL", (
     await client.query("BEGIN");
     await client.query(`CREATE TEMP TABLE battle_team_participants (
       mode text, map text, brawler_id integer, brawler_name text, result text,
-      battle_timestamp timestamptz
+      battle_timestamp timestamptz, battle_id integer, team_index integer
     ) ON COMMIT DROP`);
     await client.query(`CREATE TEMP TABLE battle_logs (
       mode text, map text, brawler_id integer, brawler_name text, result text,
@@ -67,6 +67,56 @@ describe.skipIf(!testUrl)("map meta pre-aggregation on disposable PostgreSQL", (
   it("returns no meta rows when both sources are empty", async () => {
     const result = await client.query(query.sql, query.params);
     expect(result.rows).toEqual([]);
+  });
+
+  it("lists each recent non-empty map once, skipping inactive names between keys", async () => {
+    const maps = new PgDialect().sqlToQuery(buildTeamMapsQuery());
+    const read = async () => (await client.query(maps.sql, maps.params)).rows;
+    expect(await read()).toEqual([]);
+    await client.query(`INSERT INTO pg_temp.battle_team_participants (map, battle_timestamp)
+      VALUES (NULL, now()), ('', now()), ('A', NULL), ('B', now()), ('B', now()),
+             ('C', now() - interval '30 days 1 microsecond'), ('D', now() - interval '30 days'),
+             ('맵', now()), ('맵', now() - interval '1 year')`);
+    const baseline = await client.query(`SELECT DISTINCT map FROM pg_temp.battle_team_participants
+      WHERE map <> '' AND battle_timestamp >= now() - interval '30 days' ORDER BY map`);
+    expect(baseline.rows).toHaveLength(3);
+    expect(await read()).toEqual(baseline.rows);
+  });
+
+  it("uses the exact counter cutoff across a DST change and duplicate targets", async () => {
+    const q = new PgDialect().sqlToQuery(buildCounterStatsQuery("TARGET", "compact-v1"));
+    await client.query("SET LOCAL timezone = 'America/New_York'");
+    try {
+      const instant = "timestamptz '2026-03-23 10:15:00-04'";
+      await client.query(`INSERT INTO pg_temp.battle_team_participants
+          (battle_id, team_index, brawler_name, result, battle_timestamp)
+        SELECT id, team, name, 'victory', ${instant} - interval '30 days' +
+          CASE WHEN (id=4 AND team=1) OR (id=5 AND team=2) THEN interval '-1 microsecond'
+               WHEN id=6 THEN NULL::interval ELSE interval '0 seconds' END
+        FROM generate_series(1,6) id
+        CROSS JOIN (VALUES (1,'TARGET'),(1,'TARGET'),(2,'OPPONENT')) AS t(team,name)`);
+      const result = await client.query(q.sql.replaceAll("now()", instant), q.params);
+      expect(result.rows).toEqual([expect.objectContaining({ brawler: "OPPONENT", plays: "3", wins: "3" })]);
+    } finally {
+      await client.query("SET LOCAL timezone = 'UTC'");
+    }
+  });
+
+  it("keeps empty map names and ranks the top 80 teams globally across maps", async () => {
+    await client.query(`INSERT INTO pg_temp.battle_team_participants
+          (battle_id, team_index, brawler_name, result, battle_timestamp, map)
+        SELECT id, 1, name, 'victory', now(), map FROM generate_series(1,3) id
+        CROSS JOIN (VALUES ('B'), ('A')) t(name)
+        CROSS JOIN (SELECT '' AS map UNION ALL SELECT 'map-' || i FROM generate_series(1,85) i) m`);
+    const read = async (layout: "legacy" | "compact-v1", map = "") => {
+      const q = new PgDialect().sqlToQuery(buildTeamCompStatsQuery(map, layout));
+      return (await client.query(q.sql.replaceAll("battle_fingerprint", "battle_id"), q.params)).rows;
+    };
+    const rows = await read("compact-v1");
+    expect(rows).toHaveLength(80);
+    expect(rows).toContainEqual(expect.objectContaining({ map: "", team: "A + B", plays: "3" }));
+    expect(rows).toEqual(await read("legacy"));
+    expect(await read("compact-v1", "map-85")).toEqual(await read("legacy", "map-85"));
   });
 
   it("matches the original SQL exactly, including source merges, exclusions and max IDs", async () => {
